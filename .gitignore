@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+*.tmp
+*.osm.pbf
+*.csv
+Radar_Providencia.html
+.DS_Store
