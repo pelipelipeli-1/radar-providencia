@@ -7,17 +7,17 @@ from collections import defaultdict
 from update import streetkey
 ROOT=Path(__file__).resolve().parents[1]
 
-def make(roads,areas,points,metros,poly):
+def make(roads,areas,points,metros,poly,extension=False):
     from PIL import Image,ImageDraw
     def pos(x,y):return round((x+70.7)*50000),round((y+33.5)*50000)
-    m=Image.new('1',(8000,6500))
+    m=Image.new('1',(14000,8500))
     ImageDraw.Draw(m).polygon([pos(x,y) for x,y in poly],fill=1)
     addresses=defaultdict(list)
     for s,n,y,x in points:
-        if not m.getpixel(pos(x,y)) or not n.isdigit() or ';' in s:continue
+        if not (-70.673<x<-70.45 and -33.476<y<-33.34) or not m.getpixel(pos(x,y)) or not n.isdigit() or ';' in s:continue
         key=streetkey(s)
         addresses[key].append([n,y,x])
-    with gzip.open(ROOT/'scripts/calles.json.gz','wt') as f:json.dump(addresses,f,separators=(',',':'),ensure_ascii=False)
+    with gzip.open(ROOT/'scripts'/('calles_lc.json.gz' if extension else 'calles.json.gz'),'wt') as f:json.dump(addresses,f,separators=(',',':'),ensure_ascii=False)
     def xy(x,y):return [round((x+70.6)*1e5),round((-y-33.4)*1e5)]
     def flat(c):return [v for p in c for v in xy(*p)]
     shapes=defaultdict(list)
@@ -38,9 +38,11 @@ def make(roads,areas,points,metros,poly):
             if 'Mapocho' in n:shapes['river'].append(flat(c))
         elif c[0]==c[-1] and (max(x for x,y in c)-min(x for x,y in c))>.00013:shapes[k].append(flat(c))
     out={'shapes':shapes,'names':[r[1:] for r in sorted(names.values(),key=lambda r: (-r[1],-r[0])) if r[0]>.00058], 'metros':[[n,*xy(x,y)] for n,y,x in metros if n not in ('Cumbre','Pío Nono')],'boundary':flat(poly)}
-    (ROOT/'docs/base.js').write_text('window.BASE='+json.dumps(out,separators=(',',':'),ensure_ascii=False)+';\n')
+    fname,variable=('oriente.js','ORIENTE') if extension else ('base.js','BASE')
+    (ROOT/'docs'/fname).write_text('window.'+variable+'='+json.dumps(out,separators=(',',':'),ensure_ascii=False)+';\n',encoding='utf8')
 roads=[];points=[];metros=[];areas=[]
-def inzone(x,y):return -70.673<x<-70.555 and -33.476<y<-33.39
+def original(x,y):return -70.673<x<-70.555 and -33.476<y<-33.39
+def inzone(x,y):return -70.673<x<-70.45 and -33.476<y<-33.34
 def node(t,x,y):
  if t.get('addr:housenumber') and t.get('addr:street'):points.append([t['addr:street'],t['addr:housenumber'], round(y,6),round(x,6)])
  if t.get('railway')=='station' and t.get('name'):metros.append([t['name'],y,x])
@@ -57,18 +59,32 @@ class Geo(o.SimpleHandler):
     if t.get('bridge')=='yes' and t['highway'] in ('primary','tertiary','secondary','residential','trunk'):areas.append(['bridge','',coords])
   elif t.get('waterway')=='river' or t.get('natural')=='water':areas.append(['water',t.get('name',''),coords])
   elif t.get('leisure') in ['park','garden','golf_course','pitch'] or t.get('natural') in ['wood','scrub','grassland'] or t.get('landuse') in ['forest','grass','recreation_ground','village_green']:areas.append(['park',t.get('name',''),coords])
-if __name__=='__main__':
-    file=sys.argv[1]
-    ids=next({a.ref for a in r.members if a.type=='w'} for r in o.FileProcessor(file,o.osm.RELATION) if r.id==162983)
+def boundary(file,relation):
+    ids=next({a.ref for a in r.members if a.type=='w'} for r in o.FileProcessor(file,o.osm.RELATION) if r.id==relation)
     parts=[[(n.lon,n.lat) for n in w.nodes] for w in o.FileProcessor(file).with_locations().with_filter(o.filter.IdFilter(ids)).with_filter(o.filter.EntityFilter(o.osm.WAY))]
     poly=parts.pop()
     while parts:
         for i,e in enumerate(parts):
             if poly[-1] in (e[0],e[-1]):
                 poly+=(e if poly[-1]==e[0] else e[::-1])[1:]
-                parts.pop(i)
-                break
+            elif poly[0] in (e[0],e[-1]):
+                poly=(e if poly[0]==e[-1] else e[::-1])[:-1]+poly
+            else:continue
+            parts.pop(i)
+            break
         else:raise ValueError('Revisar el límite comunal en OSM')
-    assert poly[0]==poly[-1]
+    # El extracto puede terminar antes del límite cordillerano. La máscara
+    # queda abierta solo fuera del plano urbano. No dibujamos el tramo faltante.
+    if poly[0]!=poly[-1] and not (relation==162991 and max(-poly[0][0],-poly[-1][0])<70.45):
+        raise ValueError('Límite comunal incompleto en la zona de interés')
+    return poly
+
+if __name__=='__main__':
+    file=sys.argv[1]
     Geo().apply_file(file,locations=True)
-    make(roads,areas,points,metros,poly)
+    for ext,relation in [(False,162983),(True,162991)]:
+        def belongs(x,y):return original(x,y)!=ext
+        make([r for r in roads if belongs(*r[2][0])],
+             [a for a in areas if belongs(*a[2][0])],
+             [p for p in points if ext or original(p[3],p[2])],
+             [m for m in metros if belongs(m[2],m[1])],boundary(file,relation),ext)

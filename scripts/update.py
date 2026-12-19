@@ -58,11 +58,13 @@ def address(d,uid):
     key=streetkey(m[1]);num=m[2]
     if uid=='2026-720' and num=='0101':key='PEDRO DE VALDIVIA NORTE'
     title=NAMES.get(key,key.title().replace(' De ',' de '))
-    u=re.match(r'[, .]*(OFICINA|OFIICNA|OF\.?|LOCAL|DEPARTAMENTO|DEPTO\.?|PISO|BODEGA)\s*(?:N[º°.])?\s*([0-9]+(?:-?[A-Z])?)\b',d[m.end():],re.I)
+    u=re.match(r'[, .]*(OFICINA|OFIICNA|OF\.?|LOCAL|DEPARTAMENTO|DEPTO\.?|PISO|BODEGA)\s*(?:N[º°.])?\s*(-?[0-9]+(?:-?[A-Z])?)\b',d[m.end():],re.I)
     unit=''
     if u:
         kind=u[1].upper()
         unit=('Oficina' if kind.startswith('OF') else 'Depto.' if kind.startswith('DEP') else kind.title())+' '+u[2]
+        tower=re.match(r'[, ]*TORRE\s+([A-Z0-9]{1,3})\b',d[m.end()+u.end():],re.I)
+        if tower:unit+=', torre '+tower[1]
     return key,num,title+' '+num,unit
 
 def giro(d):
@@ -76,8 +78,8 @@ def giro(d):
 
 def reason(d):
     t=fold(d)
-    if 'MORA EN' in t or 'NO PAGO' in t:return 'Falta de pago de patente'
-    if 'SIN AUTORIZACION MUNICIPAL' in t:return 'Funcionamiento sin autorización municipal'
+    if 'MORA EN' in t or 'NO PAGO' in t or 'EN MORA DESDE' in t:return 'Falta de pago de patente'
+    if 'SIN AUTORIZACION MUNICIPAL' in t.replace('MUNICPIAL','MUNICIPAL'):return 'Funcionamiento sin autorización municipal'
     if 'SIN AUTORIZACION' in t:return 'Funcionamiento sin autorización'
     if 'SIN PATENTE' in t:return 'Funcionamiento sin patente'
     if 'ACCESIBILIDAD' in t:return 'Mención de accesibilidad. Revisar decreto'
@@ -122,6 +124,9 @@ def parse(data,today,index):
         url=r[11].strip().replace('http://','https://')
         if not re.match(r'https://(?:firma|transparencia|www)\.providencia\.cl/',url):url=''
         ev=dict(number=str(int(num)),date=dt.isoformat(),kind=kind,url=url)
+        try:ev['published']=datetime.strptime(clean(r[6]).replace('.','-').replace('/','-'),'%d-%m-%Y').date().isoformat()
+        except ValueError:ev['published']=None
+        if ev['published'] and ev['published']<ev['date']:ev['published']=None
         if kind=='Clausura':
             key,n,addr,unit=address(d,uid)
             xy,prec=locate(index,key,n) if n else (None,'pendiente')
@@ -129,6 +134,9 @@ def parse(data,today,index):
         else:ev['ref']=reference(t,dt.year,uid)
         events.append((uid,ev))
     if bad:raise ValueError(f'{bad} filas recientes ilegibles. No se reemplaza la versión anterior.')
+    return summarize(events,today)
+
+def summarize(events,today):
     events.sort(key=lambda a:(a[1]['date'],int(a[1]['number'])),reverse=True)
     cases=[e for _,e in events if e['kind']=='Clausura']
     by_id=defaultdict(list)

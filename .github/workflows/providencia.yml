@@ -1,4 +1,4 @@
-name: Actualizar mapa de Providencia
+name: Actualizar Radar Urbano
 on:
   workflow_dispatch:
   push:
@@ -27,13 +27,28 @@ jobs:
           python-version: '3.12'
       - name: Pruebas del lector
         run: python -m unittest discover -s tests -v
-      - name: Consultar el CSV y validar el resultado
-        run: python scripts/update.py
+      - name: Recuperar fechas de detección y última consulta válida por comuna
+        uses: actions/cache/restore@v4
+        with:
+          path: .estado
+          key: radar-v2-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            radar-v2-
+      - name: Actualizar Providencia y Las Condes
+        run: python -m scripts.refresh
       - name: Revisar JavaScript
         run: |
           node --check docs/app.js
           node --check docs/map.js
           node --check docs/datos.js
+          node --check docs/condes.js
+          node --check docs/oriente.js
+          python -m unittest discover -s tests -v
+      - name: Guardar historial de detección
+        uses: actions/cache/save@v4
+        with:
+          path: .estado
+          key: radar-v2-${{ github.run_id }}-${{ github.run_attempt }}
       - uses: actions/upload-pages-artifact@v4
         with:
           path: docs

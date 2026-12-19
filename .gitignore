@@ -5,3 +5,5 @@ __pycache__/
 *.csv
 Radar_Providencia.html
 .DS_Store
+.estado/
+Radar_Urbano.html

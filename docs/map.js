@@ -2,13 +2,20 @@
 // Los marcadores se proyectan siempre con Leaflet, incluidos los acercamientos.
 const baquedano=[-33.4372174,-70.6334109];
 const map=L.map('map',{zoomControl:false,attributionControl:false,zoomSnap:.1,zoomDelta:.75,
-  minZoom:13,maxZoom:18,zoomAnimation:false,markerZoomAnimation:false,
-  maxBounds:[[-33.475,-70.67],[-33.391,-70.555]],maxBoundsViscosity:.8});
+  minZoom:10.5,maxZoom:18,zoomAnimation:false,markerZoomAnimation:false,
+  maxBounds:[[-33.475,-70.67],[-33.341,-70.45]],maxBoundsViscosity:.8});
 map.setView([-33.432,-70.619],14);
 const plane=L.DomUtil.create('canvas','leaflet-layer leaflet-zoom-hide',map.getPane('tilePane'));
 plane.style.pointerEvents='none';
+// Los límites se dibujan por separado para no trazar una línea artificial entre comunas.
+for (const [key,rows] of Object.entries(ORIENTE.shapes)) {
+  (BASE.shapes[key]??=[]).push(...rows);
+}
+BASE.names.push(...ORIENTE.names);
+BASE.names.sort((a,b)=>b[0]-a[0]);
+BASE.metros.push(...ORIENTE.metros);
 const roadShapes={};
-for(const [key,rows] of Object.entries({...BASE.shapes,boundary:[BASE.boundary]})){
+for(const [key,rows] of Object.entries({...BASE.shapes,boundary:[BASE.boundary,ORIENTE.boundary]})){
   const path=new Path2D();
   for (const r of rows) {
     path.moveTo(r[0],r[1]); for(let i=2;i<r.length;i+=2)path.lineTo(r[i],r[i+1]);
@@ -16,6 +23,10 @@ for(const [key,rows] of Object.entries({...BASE.shapes,boundary:[BASE.boundary]}
   roadShapes[key]=path;
 }
 const landmarks=[
+ ['LAS CONDES',-33.4224,-70.5557],['VITACURA',-33.3888,-70.5672],['LA REINA',-33.449,-70.546],
+ ['LO BARNECHEA',-33.3598,-70.517],['SANTIAGO',-33.4444,-70.651],
+ ['Parque Araucano',-33.4019,-70.5733,'park'],['Parque Padre Hurtado',-33.4366,-70.539,'park'],
+ ['ESTORIL',-33.383,-70.535],['SAN CARLOS DE APOQUINDO',-33.404,-70.507],['LOS DOMINICOS',-33.4073,-70.5375],
  ['CERRO SAN CRISTÓBAL',-33.4222,-70.632,'park'],['Parque Metropolitano',-33.4179,-70.624,'park'],
  ['BELLAVISTA',-33.4315,-70.6402],['LASTARRIA',-33.4393,-70.6414],['BARRIO ITALIA',-33.4487,-70.6243],
  ['PROVIDENCIA',-33.4356,-70.6103],['EL GOLF',-33.4153,-70.5942],['ÑUÑOA',-33.4587,-70.6102],
@@ -36,7 +47,7 @@ function draw(){
  ctx.scale(dpr,dpr);
  ctx.fillStyle='#eef0eb';ctx.fillRect(0,0,w,h);
  ctx.save();ctx.translate(X(0),Y(0));ctx.scale(sx,sy);ctx.lineCap='round';ctx.lineJoin='round';
- const factor=2**((z-14)*.65);
+ const factor=2**((z-14)*.70);
  function stroke(key,col,px){ctx.lineWidth=px*factor/sy;ctx.strokeStyle=col;ctx.stroke(roadShapes[key])}
  function fill(key,col){ctx.fillStyle=col;ctx.fill(roadShapes[key])}
  fill('park','#cde4cd');fill('water','#abd9e9');
@@ -45,7 +56,7 @@ function draw(){
  for(let i=0;i<3;i++)stroke(i,i===2?'#fffdf5':'#fff',[3,5.4,7.7][i]);
  stroke('river','#9acfe3',8.5);
  if(roadShapes.bridge)stroke('bridge','#fff',5.5);
- ctx.setLineDash([5/sy,5/sy]);stroke('boundary','#628d795c',1.15);ctx.restore();
+ ctx.setLineDash([5/sy,5/sy]);stroke('boundary','#427b686e',Math.max(1.15,1.15/factor));ctx.restore();
  const used=[];
  function label(t,x,y,size,color,angle=0,bold=540,metro=false){
    if(x<0||x>w||y<0||y>h)return;
@@ -59,8 +70,9 @@ function draw(){
    ctx.restore();
  }
  if(z<16)for(const [t,y,x,k] of landmarks){
+   if(z<13.4&&!['LAS CONDES','PROVIDENCIA','VITACURA','LA REINA','LO BARNECHEA','SANTIAGO','ÑUÑOA','EL GOLF','Parque Araucano','CERRO SAN CRISTÓBAL'].includes(t))continue;
    if((t==='PARQUE BUSTAMANTE'||t==='Plaza Inés de Suárez'||t==='Parque de las Esculturas')&&z<14.8)continue;
-   label(t,X((x+70.6)*1e5),Y((-y-33.4)*1e5),k?11:t==='PROVIDENCIA'?16:12,k==='park'?'#579069':k==='water'?'#3882a9':'#81908b',k==='water'?-.45:0,700)
+   label(t,X((x+70.6)*1e5),Y((-y-33.4)*1e5),k?11:['PROVIDENCIA','LAS CONDES'].includes(t)&&z>13.25?15:12,k==='park'?'#579069':k==='water'?'#3882a9':'#81908b',k==='water'?-.45:0,700)
  }
  for(const [t,x,y] of BASE.metros)if(t==='Baquedano'||z>=14.45)label(t,X(x)+25,Y(y),11,'#526988',0,700,true);
  for(const [k,n,x1,y1,x2,y2] of BASE.names){
@@ -80,43 +92,80 @@ const area=L.circle(baquedano,{radius:2000,fillColor:'#3a9569',fillOpacity:.06,d
 const anchor=L.circleMarker(baquedano,{radius:5,weight:2,color:'#fff',fillColor:'#2a5c88',fillOpacity:1,interactive:false});
 function fitGroups(items){
  const pos=items.filter(g=>g.xy).map(g=>g.xy);
- if(!pos.length){map.setView([-33.432,-70.619],14,{animate:false});return}
+ if(!pos.length){map.setView(document.getElementById('city').value==='las-condes'?[-33.403,-70.56]:[-33.432,-70.619],13.5,{animate:false});return}
  const mobile=map.getSize().x<520;
- map.fitBounds(pos,{paddingTopLeft:[mobile?42:84,108],paddingBottomRight:[mobile?40:80,mobile?107:72],maxZoom:16,animate:false});
+ map.fitBounds(pos,{paddingTopLeft:[mobile?46:80,90],paddingBottomRight:[mobile?75:87,mobile?146:106],maxZoom:16,animate:false});
 }
 function placePins(){
  // Desplaza iconos que se superponen. Siempre conserva un conector al punto original.
  leaders.clearLayers();
  const used=[];
- for(const g of pinGroups){
+ for(const g of [...pinGroups,...clusterPins]){
    const original=map.latLngToLayerPoint(g.xy);
    let point=original;
-   const radius=['hot','warm'].includes(g.tone)?19:14;
-   for(let i=0;i<96&&used.some(([p,r])=>p.distanceTo(point)<r+radius+1);i++){
-     const angle=i*Math.PI/4+Math.PI/6, dist=31+Math.floor(i/8)*9;
+   const radius=g.isCluster?20:['hot','warm'].includes(g.tone)?19:14;
+   const shift=g.isCluster?0:18;
+   for(let i=0;i<96&&used.some(([p,r])=>p.distanceTo(point.subtract([0,shift]))<r+radius+1);i++){
+     const angle=i*Math.PI/4+Math.PI/6, dist=(g.isCluster?13:31)+Math.floor(i/8)*7;
      point=original.add([Math.cos(angle)*dist,Math.sin(angle)*dist]);
    }
-   used.push([point,radius]);
+   used.push([point.subtract([0,shift]),radius]);
    const ll=map.layerPointToLatLng(point);
    g.marker.setLatLng(ll);
-   if(point!==original){
+   if(point!==original&&!g.isCluster){
       L.polyline([g.xy,ll],{weight:1,color:'#44685f',interactive:false}).addTo(leaders);
       L.circleMarker(g.xy,{radius:2,weight:0,fillColor:'#44685f',fillOpacity:1,interactive:false}).addTo(leaders)
    }
  }
 }
-let pinGroups=[];
-map.on('zoomend',placePins);
+let pinGroups=[],clusterPins=[],visible=[],selectedId=null;
+function clusters(){
+ const sets=[];clusterPins=[];
+ for(const g of visible){
+    const center=map.latLngToLayerPoint(g.xy);
+    // A escala de barrio cada dirección vuelve a tener su propio marcador.
+    const group=map.getZoom()<13.75&&g.tone!=='hot'&&g.id!==selectedId?
+      sets.find(c=>c.city===g.latest.src.slug&&c.link&&c.center.distanceTo(center)<35):null;
+    if(group)group.items.push(g);
+    else sets.push({items:[g],city:g.latest.src.slug,link:g.tone!=='hot'&&g.id!==selectedId,center});
+ }
+ for(const c of sets){
+   if(c.items.length===1){pinGroups.push(c.items[0]);continue}
+   const center=L.latLngBounds(c.items.map(g=>g.xy)).getCenter();
+   const shade=c.items.some(g=>g.tone==='warm')?'warm':c.items.every(g=>g.tone==='lift')?'lift':'cold';
+   const icon=L.divIcon({className:'point cluster',iconSize:[32,32],iconAnchor:[16,16],
+    html:'<div class="clusterBubble '+shade+'">'+c.items.length+'</div>'});
+   const label=c.items[0].latest.src.city+' · '+c.items.length+' direcciones · Acercar';
+   const pin=L.marker(center,{icon,alt:label,keyboard:true,zIndexOffset:100}).addTo(pins);
+   clusterPins.push({xy:center,marker:pin,isCluster:true});
+   pin.getElement().setAttribute('aria-label',label);
+   pin.bindTooltip(label,{direction:'top',offset:[0,-16],className:'popup'});
+   pin.on('click',()=>{
+     fitGroups(c.items);
+     if(map.getZoom()<13.75)map.setView(center,13.8,{animate:false});
+   });
+   for(const g of c.items)g.marker=pin;
+ }
+}
+
+map.on('zoomend',redrawPins);
 function showPins(groups,selected,near){
- pins.clearLayers();leaders.clearLayers();
  [area,anchor].forEach(l=>near?l.addTo(map):l.remove());
- pinGroups=groups.filter(g=>g.xy).sort((a,b)=>b.latest.date.localeCompare(a.latest.date));
+ visible=groups.filter(g=>g.xy).sort((a,b)=>b.latest.date.localeCompare(a.latest.date));
+ selectedId=selected;
+ redrawPins();
+}
+function redrawPins(){
+ const selected=selectedId;
+ pins.clearLayers();leaders.clearLayers();
+ pinGroups=[];
+ clusters();
  pinGroups.forEach((g,i)=>{
    const isHot=g.tone==='hot',focus=g.id===selected;
    const icon=L.divIcon({className:'point',iconSize:[36,36],iconAnchor:[18,35],
      html:'<div class="marker '+g.tone+(focus?' chosen':'')+'"><span>'+(g.rows.length>1?g.rows.length:'')+'</span></div>'+
       (isHot&&i===0&&!selected?'<div class="pinText hot">'+ageText(g.priority)+'</div>':'')});
-   const desc=g.addr+' · '+qty(g.rows.length,'clausura','clausuras');
+   const desc=g.addr+' · '+g.latest.src.city+' · '+qty(g.rows.length,'clausura','clausuras');
    g.marker=L.marker(g.xy,{icon,keyboard:true,zIndexOffset:focus?7000:isHot?5000:g.tone==='warm'?3000:1000-i,alt:desc})
     .addTo(pins).on('click',()=>openDetail(g.id,true));
    const el=g.marker.getElement();el.setAttribute('aria-label',desc);

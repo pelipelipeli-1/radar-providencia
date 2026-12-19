@@ -1,5 +1,9 @@
 'use strict';
-const $=id=>document.getElementById(id), db=window.REGISTRO;
+const $=id=>document.getElementById(id);
+const sources=[
+ {slug:'providencia',city:'Providencia',db:window.REGISTRO,url:'https://transparencia.providencia.cl/Carpeta/VerTabla/10402/1',title:'Registro municipal de clausuras'},
+ {slug:'las-condes',city:'Las Condes',db:window.CONDES,url:'https://transparencia.lascondes.cl/transparencia/actos_permisos_comerciales.html',title:'Decretos de patentes municipales'}
+];
 const paths={
 pin:'M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0 M15 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
 out:'M14 4h6v6m0-6L10 14m0-9H5a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1h13a1 1 0 0 0 1-1v-5',
@@ -38,26 +42,44 @@ function tag(c){
  const label=lifted(c)?'Con alzamiento':partial(c)?'Alzamiento limitado':t==='hot'?'Prioridad alta':t==='warm'?'Reciente':elapsed(c.date)<0?'Revisar fecha':'Anterior';
  return '<span class="tag '+t+'">'+label+'</span>';
 }
-function pdf(c){
- const url=/^https:\/\/(firma|www|transparencia)\.providencia\.cl\//.test(c.url)?c.url:$('source').href;
+function pdf(c,source){
+ const valid=/^https:\/\/(?:(?:firma|www|transparencia)\.providencia|(?:archivos|transparencia|www)\.lascondes)\.cl\//i;
+ const url=valid.test(c.url)?c.url:valid.test(c.source)?c.source:source.url;
  return '<a class="pdf" target="_blank" rel="noopener noreferrer" href="'+escapeText(url)+'">'+(url===c.url?'Decreto N.º ':'Buscar N.º ')+escapeText(c.number)+icon('out')+'</a>';
 }
 function distance(m){return !Number.isFinite(m)?'Sin ubicación':m<1000?Math.round(m/10)*10+' m':(m/1000).toFixed(1).replace('.',',')+' km'}
 const mobile=matchMedia('(max-width: 740px)');
 let groups=[],current=null,which='list',priorView=null;
 const settings={period:0,near:false,state:'all',reason:''};
-const cases=db.cases.map(c=>({...c,id:c.address||c.date+'-'+c.number,
+const cases=sources.flatMap(src=>src.db.cases.map(c=>({...c,src,
+  id:src.slug+'|'+(c.address||c.date+'-'+c.number),
   dist:c.point?map.distance(c.point,baquedano):Infinity,
-  text:norm([c.address,c.unit,c.trade,c.number,c.reason,c.date,...c.history.map(h=>h.number+' '+h.kind)].join(' '))}));
+  text:norm([src.city,c.address,c.unit,c.trade,c.number,c.reason,c.date,...c.history.map(h=>h.number+' '+h.kind)].join(' '))}))).sort((a,b)=>b.date.localeCompare(a.date)||Number(b.number)-Number(a.number));
 function header(){
- const late=elapsed(db.checked)>2;
- $('checked').classList.toggle('stale',late);
- $('checked').textContent=(late?'Datos del ':'Consulta del ')+fmt(db.checked);
- $('checked').title=late?'Sin actualización reciente. Revisa la fuente oficial.':'Última consulta al portal de Providencia';
+ const relevant=sources.filter(src=>$('city').value==='all'||src.slug===$('city').value);
+ const late=relevant.filter(s=>s.db.stale||elapsed(s.db.checked)>2);
+ const day=relevant.map(s=>s.db.checked).sort()[0];
+ $('checked').classList.toggle('stale',late.length>0);
+ $('checked').textContent=(late.length?'Datos del ':'Consulta del ')+fmt(day);
+ $('checked').title=relevant.map(s=>s.city+' · '+fmt(s.db.checked)).join(' / ');
+ $('dataAlert').hidden=!late.length;
+ $('dataAlert').textContent=late.map(s=>s.city+' muestra la última consulta disponible del '+fmt(s.db.checked)+'.').join(' ');
+}
+function changeCity(slug){
+ $('city').value=sources.some(src=>src.slug===slug)?slug:'all';
+ if($('city').value==='las-condes')settings.near=false;
+ if(/^https?:$/.test(location.protocol))history.replaceState(null,'',location.pathname+location.search+($('city').value==='all'?'':'#'+$('city').value));
+}
+function sortDate(g){
+ const key=$('sort').value;
+ if(key==='old')return g.rows.at(-1).date;
+ if(key==='detected'||key==='published')return g.rows.map(r=>r[key]||'').sort().at(-1);
+ return g.latest.date;
 }
 function filtered(){
  const words=norm($('query').value).split(' ').filter(Boolean), found=new Map();
  for(const c of cases){
+   if($('city').value!=='all'&&c.src.slug!==$('city').value)continue;
    const age=elapsed(c.date);
    if(settings.period&&(age<0||age>=settings.period)||settings.near&&c.dist>2000||settings.reason&&c.reason!==settings.reason||
      settings.state==='open'&&lifted(c)||settings.state==='lifted'&&!lifted(c)||settings.state==='partial'&&(!partial(c)||lifted(c))||
@@ -69,7 +91,10 @@ function filtered(){
     g.latest=g.rows[0];g.priority=g.rows.find(c=>!lifted(c))||g.latest;g.tone=tone(g.priority);
  }
  const sort=$('sort').value;
- return Array.from(found.values()).sort((a,b)=>sort==='near'?a.dist-b.dist:sort==='old'?a.rows.at(-1).date.localeCompare(b.rows.at(-1).date):b.latest.date.localeCompare(a.latest.date));
+ return Array.from(found.values()).sort((a,b)=>{
+   if(sort==='near')return a.dist-b.dist;
+   return (sort==='old'?1:-1)*sortDate(a).localeCompare(sortDate(b))||b.latest.date.localeCompare(a.latest.date);
+ });
 }
 function mode(name){
  which=name;
@@ -77,15 +102,16 @@ function mode(name){
  $('switch').innerHTML=name==='map'?icon('list')+(current?'Ver ficha':'Ver lista'):icon('map')+'Ver mapa';
  if(name==='map')map.invalidateSize({animate:false});
 }
-function reset(){
+function reset(keepCity=false){
  Object.assign(settings,{period:0,near:false,state:'all',reason:''});
- $('query').value='';$('sort').value='new';render()
+ if(!keepCity)changeCity('all');$('query').value='';$('sort').value='new';render()
 }
 const stateNames={all:'Todos los decretos',open:'Sin alzamiento total vinculado',lifted:'Con alzamiento',partial:'Alzamiento temporal o parcial'};
 function render(){
- current=null;priorView=null;
+ current=null;priorView=null;header();
+ $('near').hidden=$('city').value==='las-condes';
  $('detail').hidden=true;$('list').inert=false;document.querySelector('.tools').inert=false;
- groups=filtered();const list=$('list');
+ groups=filtered();$('clearMap').hidden=!!groups.length;const list=$('list');
  list.replaceChildren();list.scrollTop=0;
  $('count').textContent=groups.reduce((sum,g)=>sum+g.rows.length,0);
  $('count').title='Decretos de clausura que coinciden';
@@ -100,9 +126,11 @@ function render(){
  for(const g of groups){
    const b=document.createElement('button');b.className='row';g.button=b;
    const c=g.latest,trade=c.trade||'Giro no indicado',extra=new Set(g.rows.map(r=>r.trade)).size-1;
-   b.innerHTML='<span class="between" style="display:flex;align-items:center">'+tag(g.priority)+time(c.date)+'</span><strong>'+escapeText(g.addr)+'</strong>'+
-   '<span class="trade">'+escapeText(trade)+(extra?' · +'+extra:'')+'</span><span class="meta">'+icon('file')+qty(g.rows.length,'decreto','decretos')+
-   '<span class="sep"></span>'+icon('pin')+(g.xy?distance(g.dist)+' de Baquedano':'Sin ubicar')+icon('arrow')+'</span>';
+   const dateLabel={published:'Publ. ',detected:'Det. '}[$('sort').value]||'';
+   const stamp=sortDate(g);
+   b.innerHTML='<span class="between" style="display:flex;align-items:center">'+tag(g.priority)+'<span class="stamp">'+dateLabel+(stamp?time(stamp):'s/f')+'</span>'+'</span><strong>'+escapeText(g.addr)+'</strong>'+
+   '<span class="trade">'+escapeText(trade)+(extra?' · +'+extra:'')+'</span><span class="meta">'+icon('pin')+c.src.city+'<span class="sep"></span>'+qty(g.rows.length,'decreto','decretos')+
+   ($('sort').value==='near'||settings.near||!g.xy?'<span class="sep"></span>'+(g.xy?distance(g.dist):'Sin ubicar'):'')+icon('arrow')+'</span>';
    b.onclick=()=>openDetail(g.id,false);
    b.onmouseenter=()=>g.marker?.getElement()?.classList.add('over');
    b.onmouseleave=()=>g.marker?.getElement()?.classList.remove('over');
@@ -110,15 +138,17 @@ function render(){
  }
  if(!groups.length){
     list.innerHTML='<div class="empty"><strong>Sin resultados para estos filtros</strong><button class="btn">Limpiar búsqueda y filtros</button></div>';
-    list.querySelector('button').onclick=reset
+    list.querySelector('button').onclick=()=>reset(true)
  }
  fitGroups(groups);showPins(groups,current,settings.near);mode(which)
 }
 function eventCard(c){
- let last=c.history.length?'<div class="history"><strong>Actos vinculados</strong>'+c.history.map(h=>'<p>'+escapeText(h.kind)+time(h.date)+pdf(h)+'</p>').join('')+'</div>':'';
+ let last=c.history.length?'<div class="history"><strong>Actos vinculados</strong>'+c.history.map(h=>'<p>'+escapeText(h.kind)+time(h.date)+pdf(h,c.src)+'</p>').join('')+'</div>':'';
  return '<article class="case"><div class="between" style="display:flex;align-items:center">'+tag(c)+time(c.date)+'</div>'+
  '<h3>'+escapeText(c.trade||'Giro no indicado')+'</h3><dl>'+(c.unit?'<dt>Unidad</dt><dd>'+escapeText(c.unit)+'</dd>':'')+
- '<dt>Motivo</dt><dd>'+escapeText(c.reason)+'</dd><dt>Antigüedad</dt><dd>'+ageText(c)+'</dd><dt>Documento</dt><dd>'+pdf(c)+'</dd></dl>'+last+'</article>';
+ '<dt>Motivo</dt><dd>'+escapeText(c.reason)+'</dd><dt>Decreto</dt><dd>'+fmt(c.date)+' · '+ageText(c)+'</dd>'+
+ '<dt>Publicación</dt><dd>'+(c.published?fmt(c.published):'Sin fecha informada')+'</dd>'+
+ '<dt>Detección</dt><dd>'+fmt(c.detected||c.src.db.checked)+'</dd><dt>Documento</dt><dd>'+pdf(c,c.src)+'</dd></dl>'+last+'</article>';
 }
 function openDetail(id,fromMap){
  const g=groups.find(v=>v.id===id);if(!g)return;
@@ -126,14 +156,14 @@ function openDetail(id,fromMap){
  current=id;
  const c=g.latest,all=cases.filter(r=>r.id===id);
  const where=!g.xy?'Sin ubicación cartográfica':(c.precision==='numeración'?'Numeración en OpenStreetMap':'Ubicación aproximada')+' · '+distance(g.dist)+' del metro Baquedano';
- const maps='https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(g.addr+', Providencia, Chile');
+ const maps='https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(g.addr+', '+c.src.city+', Chile');
  const box=$('detail');box.hidden=false;
  $('list').inert=true;document.querySelector('.tools').inert=true;
  const matching=new Set(g.rows);
  box.innerHTML='<div class="detailHead between" style="display:flex;align-items:center"><button class="back" id="back">'+icon('back')+' Volver a la lista</button><button class="back" id="dismiss" aria-label="Cerrar ficha">'+icon('x')+'</button></div>'+
- '<div class="detailBody"><h2>'+escapeText(g.addr)+'</h2><p class="subtitle">Providencia, RM · '+qty(all.length,'decreto de clausura','decretos de clausura')+'<br>'+where+'</p>'+
+ '<div class="detailBody"><h2>'+escapeText(g.addr)+'</h2><p class="subtitle">'+c.src.city+', RM · '+qty(all.length,'decreto de clausura','decretos de clausura')+'<br>'+where+'</p>'+
  (c.address?'<a class="btn mapslink" href="'+maps+'" target="_blank" rel="noopener noreferrer">'+icon('map')+'Abrir en Google Maps'+icon('out')+'</a>':'')+
- '<div class="notice">La fecha es la del decreto. Verifica la situación actual del local en la fuente municipal antes de visitarlo.</div>'+
+ '<div class="notice">La prioridad depende de la fecha del decreto. Verifica si la clausura sigue vigente antes de ir.</div>'+
  g.rows.map(eventCard).join('')+(all.length!==g.rows.length?'<details><summary>Otros decretos de la dirección ('+(all.length-g.rows.length)+')</summary>'+all.filter(r=>!matching.has(r)).map(eventCard).join('')+'</details>':'')+'</div>';
  box.scrollTop=0;$('back').onclick=()=>closeDetail(false);$('dismiss').onclick=()=>closeDetail(fromMap);
  if(g.xy)map.setView(g.xy,Math.max(map.getZoom(),16),{animate:false});
@@ -151,26 +181,40 @@ function modal(title,html){
 }
 $('filters').onclick=()=>{
  const options=(entries,v)=>entries.map(([key,label])=>'<option value="'+escapeText(key)+'" '+(v===key?'selected':'')+'>'+escapeText(label)+'</option>').join('');
- const motives=[...new Set(cases.map(c=>c.reason))].sort().map(x=>[x,x]);
- modal('Filtros','<form id="form"><label>Zona<select id="zone">'+options([['all','Toda Providencia'],['near','A 2 km del metro Baquedano']],settings.near?'near':'all')+'</select></label>'+
+ const motives=[...new Set(cases.filter(c=>$('city').value==='all'||c.src.slug===$('city').value||settings.reason===c.reason).map(c=>c.reason))].sort().map(x=>[x,x]);
+ modal('Filtros','<form id="form">'+($('city').value==='las-condes'?'':'<label>Zona<select id="zone">'+options([['all','Toda la zona seleccionada'],['near','A 2 km del metro Baquedano']],settings.near?'near':'all')+'</select></label>')+
  '<label>Actos posteriores<select id="state">'+options(Object.entries(stateNames),settings.state)+'</select></label>'+
  '<label>Motivo<select id="reason">'+options([['','Todos los motivos'],...motives],settings.reason)+'</select></label>'+
  '<button class="btn green">Aplicar filtros</button><button class="btn" type="button" id="reset">Restablecer todo</button></form>');
- $('form').onsubmit=e=>{e.preventDefault();settings.near=$('zone').value==='near';settings.state=$('state').value;settings.reason=$('reason').value;$('dialog').close();render()};
+ $('form').onsubmit=e=>{e.preventDefault();settings.near=$('zone')?.value==='near';settings.state=$('state').value;settings.reason=$('reason').value;$('dialog').close();render()};
  $('reset').onclick=()=>{$('dialog').close();reset()};
 };
+function sourceList(){
+ return sources.map(src=>{
+    const db=src.db;
+    const last=db.months?.at(-1);
+    const coverage=last?' · Hasta '+new Intl.DateTimeFormat('es-CL',{month:'long',year:'numeric',timeZone:'UTC'}).format(new Date(last+'-01')):'';
+    return '<p><b>'+src.city+' · '+qty(db.cases.length,'clausura','clausuras')+'</b><br>Consulta del '+fmt(db.checked)+coverage+'<br><a href="'+src.url+'" target="_blank" rel="noopener noreferrer">'+src.title+' ↗</a></p>';
+ }).join('');
+}
+$('source').onclick=()=>modal('Fuentes oficiales',sourceList()+'<p>Desde enero de 2026. La municipalidad puede publicar un decreto días o semanas después de emitirlo. Se incluyen órdenes explícitas de clausura y se excluyen las simples suspensiones de patente.</p>');
 $('info').onclick=()=>{
- modal('Sobre el registro','<p><b>Providencia, Región Metropolitana</b><br>Consulta del '+fmt(db.checked)+'. Desde enero de 2026 se leyeron '+db.count+' actos, incluidos '+cases.length+' decretos de clausura. <a href="'+$('source').href+'" target="_blank" rel="noopener">Abrir registro municipal</a>.</p>'+
+ const other=sources.flatMap(src=>src.db.other.map(e=>({...e,src})));
+ modal('Sobre el registro',sourceList()+
+ '<p><b>Tres fechas distintas</b><br>El decreto ordena la medida. La publicación es la fecha informada por el municipio. La detección indica cuándo la encontró Radar Urbano por primera vez en su historial. Puedes ordenar por cualquiera de estas fechas. Los filtros de 7 y 30 días siempre usan el decreto.</p>'+
  '<p><b>Prioridad por fecha del decreto</b><br>Rojo para hoy y los seis días anteriores, naranja para los 23 anteriores y verde para los más antiguos. El gris indica un alzamiento vinculado. La antigüedad se calcula en hora de Chile. No indica gravedad ni confirma el cierre actual.</p>'+
- '<p><b>Cómo leer el mapa</b><br>El número de cada pin indica cuántas clausuras coinciden en esa dirección. El color prioriza la más reciente sin alzamiento total vinculado. Los alzamientos temporales y parciales se distinguen en la ficha. El filtro de Baquedano usa distancia en línea recta desde el metro.</p>'+
+ '<p><b>Cómo leer el mapa</b><br>Los círculos agrupan direcciones cercanas. Tócalos para acercarte. El número de cada pin indica cuántas clausuras coinciden en esa dirección. El color prioriza la más reciente sin alzamiento total vinculado. Los alzamientos temporales y parciales se distinguen en la ficha. El filtro de Baquedano usa distancia en línea recta desde el metro.</p>'+
  '<p><b>Precisión</b><br>Se localizaron '+cases.filter(c=>c.point).length+' decretos, '+cases.filter(c=>c.point&&c.precision!=='numeración').length+' de ellos por aproximación. Las direcciones sin coordenadas permanecen en la lista. Los trazos finos unen pines cercanos con su posición. Los giros y motivos son resúmenes. Consulta los PDF para ver el texto íntegro.</p>'+
  '<p>Mapa e índice de direcciones © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap y colaboradores</a> (ODbL), extracto de <a href="https://download.bbbike.org/osm/bbbike/Santiago/" target="_blank" rel="noopener">BBBike</a>. Proyecto independiente.</p>'+
- '<details><summary>Otros actos sin vincular ('+db.other.length+')</summary><p>Incluyen referencias a años anteriores y documentos sin un vínculo inequívoco. No se presentan como nuevas clausuras.</p>'+db.other.map(e=>'<div class="other">'+escapeText(e.kind)+' · '+time(e.date)+'<br>'+pdf(e)+'</div>').join('')+'</details>')
+ '<details><summary>Otros actos sin vincular ('+other.length+')</summary><p>Incluyen referencias a años anteriores y documentos sin un vínculo inequívoco. No se presentan como nuevas clausuras.</p>'+other.map(e=>'<div class="other">'+e.src.city+' · '+escapeText(e.kind)+' · '+time(e.date)+'<br>'+pdf(e,e.src)+'</div>').join('')+'</details>')
 };
 $('close').onclick=()=>$('dialog').close();
 $('dialog').onclick=e=>{if(e.target===$('dialog'))$('dialog').close()};
 $('fit').onclick=()=>{if(current)closeDetail(true);fitGroups(groups)};
 $('plus').onclick=()=>map.zoomIn();$('minus').onclick=()=>map.zoomOut();
+$('clearMap').onclick=()=>reset(true);
+$('city').onchange=()=>{changeCity($('city').value);render()};
+window.addEventListener('hashchange',()=>{changeCity(location.hash.slice(1));render()});
 $('query').oninput=render;$('sort').onchange=render;
 document.querySelectorAll('[data-days]').forEach(b=>b.onclick=()=>{settings.period=+b.dataset.days;render()});
 $('near').onclick=()=>{settings.near=!settings.near;render()};
@@ -179,4 +223,4 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&current&&!$('dialog
 window.addEventListener('resize',()=>{map.invalidateSize({animate:false});if(!current)fitGroups(groups);draw()});
 let lastDay=localDay();
 setInterval(()=>{if(lastDay!==localDay()){lastDay=localDay();header();render()}},60000);
-header();render();
+changeCity(location.hash.slice(1));render();
