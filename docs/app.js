@@ -1,6 +1,7 @@
 'use strict';
 const $=id=>document.getElementById(id);
 const sources=[
+ {slug:'santiago',city:'Santiago',db:window.SANTIAGO,url:'https://www.portaltransparencia.cl/PortalPdT/buscador-es?search_org=MU308&search_usr=clausura',title:'Portal de Transparencia · MU308'},
  {slug:'providencia',city:'Providencia',db:window.REGISTRO,url:'https://transparencia.providencia.cl/Carpeta/VerTabla/10402/1',title:'Registro municipal de clausuras'},
  {slug:'las-condes',city:'Las Condes',db:window.CONDES,url:'https://transparencia.lascondes.cl/transparencia/actos_permisos_comerciales.html',title:'Decretos de patentes municipales'}
 ];
@@ -25,25 +26,33 @@ const escapeText=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').rep
 const norm=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
 const qty=(n,one,many)=>n+' '+(n===1?one:many);
 const localDay=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Santiago',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
-const elapsed=iso=>Math.round((Date.parse(localDay())-Date.parse(iso))/86400000);
+let lastDay=localDay();
+function yearStart(day){
+ const [y,m,d]=day.split('-').map(Number);
+ return new Date(Date.UTC(y-1,m-1,Math.min(d,new Date(Date.UTC(y-1,m,0)).getUTCDate()))).toISOString().slice(0,10);
+}
+function inRange(row){return row.date>=yearStart(lastDay)&&row.date<=lastDay}
+const elapsed=iso=>Math.round((Date.parse(lastDay)-Date.parse(iso))/86400000);
 const fmt=iso=>new Intl.DateTimeFormat('es-CL',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'}).format(new Date(iso)).replaceAll('.','');
 const time=iso=>'<time datetime="'+iso+'">'+fmt(iso)+'</time>';
 function ageText(c){
  const n=elapsed(c.date);return n<0?'Revisar fecha':n===0?'Hoy':n===1?'Ayer':'Hace '+n+' días';
 }
 const lifted=c=>c.history.some(h=>h.kind==='Alzamiento');
+const suspended=c=>c.history.some(h=>h.kind==='Suspensión');
+const restricted=c=>lifted(c)||suspended(c);
 const partial=c=>c.history.some(h=>/parcial|temporal/.test(h.kind));
 function tone(c){
  const age=elapsed(c.date);
- return lifted(c)||age<0?'lift':age<7?'hot':age<30?'warm':'cold';
+ return restricted(c)||age<0?'lift':age<7?'hot':age<30?'warm':'cold';
 }
 function tag(c){
  const t=tone(c);
- const label=lifted(c)?'Con alzamiento':partial(c)?'Alzamiento limitado':t==='hot'?'Prioridad alta':t==='warm'?'Reciente':elapsed(c.date)<0?'Revisar fecha':'Anterior';
+ const label=lifted(c)?'Con alzamiento':suspended(c)?'Con suspensión':partial(c)?'Alzamiento limitado':t==='hot'?'Prioridad alta':t==='warm'?'Reciente':elapsed(c.date)<0?'Revisar fecha':'Anterior';
  return '<span class="tag '+t+'">'+label+'</span>';
 }
 function pdf(c,source){
- const valid=/^https:\/\/(?:(?:firma|www|transparencia)\.providencia|(?:archivos|transparencia|www)\.lascondes)\.cl\//i;
+ const valid=/^https:\/\/(?:(?:firma|www|transparencia)\.providencia|(?:archivos|transparencia|www)\.lascondes|transparencia\.munistgo|www\.portaltransparencia)\.cl\//i;
  const url=valid.test(c.url)?c.url:valid.test(c.source)?c.source:source.url;
  return '<a class="pdf" target="_blank" rel="noopener noreferrer" href="'+escapeText(url)+'">'+(url===c.url?'Decreto N.º ':'Buscar N.º ')+escapeText(c.number)+icon('out')+'</a>';
 }
@@ -51,10 +60,11 @@ function distance(m){return !Number.isFinite(m)?'Sin ubicación':m<1000?Math.rou
 const mobile=matchMedia('(max-width: 740px)');
 let groups=[],current=null,which='list',priorView=null;
 const settings={period:0,near:false,state:'all',reason:''};
-const cases=sources.flatMap(src=>src.db.cases.map(c=>({...c,src,
+function activeCases(){return sources.flatMap(src=>src.db.cases.filter(inRange).map(c=>({...c,src,
   id:src.slug+'|'+(c.address||c.date+'-'+c.number),
   dist:c.point?map.distance(c.point,baquedano):Infinity,
-  text:norm([src.city,c.address,c.unit,c.trade,c.number,c.reason,c.date,...c.history.map(h=>h.number+' '+h.kind)].join(' '))}))).sort((a,b)=>b.date.localeCompare(a.date)||Number(b.number)-Number(a.number));
+  text:norm([src.city,c.address,c.unit,c.trade,c.number,c.reason,c.date,...c.history.map(h=>h.number+' '+h.kind)].join(' '))}))).sort((a,b)=>b.date.localeCompare(a.date)||Number(b.number)-Number(a.number))}
+let cases=activeCases();
 function header(){
  const relevant=sources.filter(src=>$('city').value==='all'||src.slug===$('city').value);
  const late=relevant.filter(s=>s.db.stale||elapsed(s.db.checked)>2);
@@ -82,13 +92,13 @@ function filtered(){
    if($('city').value!=='all'&&c.src.slug!==$('city').value)continue;
    const age=elapsed(c.date);
    if(settings.period&&(age<0||age>=settings.period)||settings.near&&c.dist>2000||settings.reason&&c.reason!==settings.reason||
-     settings.state==='open'&&lifted(c)||settings.state==='lifted'&&!lifted(c)||settings.state==='partial'&&(!partial(c)||lifted(c))||
+     settings.state==='open'&&restricted(c)||settings.state==='suspended'&&!suspended(c)||settings.state==='lifted'&&!lifted(c)||settings.state==='partial'&&(!partial(c)||lifted(c))||
      !words.every(w=>c.text.includes(w)))continue;
-   if(!found.has(c.id))found.set(c.id,{id:c.id,addr:c.address||'Dirección pendiente',xy:c.point,dist:c.dist,rows:[]});
+   if(!found.has(c.id))found.set(c.id,{id:c.id,addr:c.address||'Decreto N.º '+c.number,xy:c.point,dist:c.dist,rows:[]});
    found.get(c.id).rows.push(c)
  }
  for(const g of found.values()){
-    g.latest=g.rows[0];g.priority=g.rows.find(c=>!lifted(c))||g.latest;g.tone=tone(g.priority);
+    g.latest=g.rows[0];g.priority=g.rows.find(c=>!restricted(c))||g.latest;g.tone=tone(g.priority);
  }
  const sort=$('sort').value;
  return Array.from(found.values()).sort((a,b)=>{
@@ -106,16 +116,19 @@ function reset(keepCity=false){
  Object.assign(settings,{period:0,near:false,state:'all',reason:''});
  if(!keepCity)changeCity('all');$('query').value='';$('sort').value='new';render()
 }
-const stateNames={all:'Todos los decretos',open:'Sin alzamiento total vinculado',lifted:'Con alzamiento',partial:'Alzamiento temporal o parcial'};
+const stateNames={all:'Todos los decretos',open:'Sin alzamiento total ni suspensión vinculada',suspended:'Con suspensión',lifted:'Con alzamiento',partial:'Alzamiento temporal o parcial'};
 function render(){
  current=null;priorView=null;header();
  $('near').hidden=$('city').value==='las-condes';
  $('detail').hidden=true;$('list').inert=false;document.querySelector('.tools').inert=false;
- groups=filtered();$('clearMap').hidden=!!groups.length;const list=$('list');
+ groups=filtered();
+ const placed=groups.filter(g=>g.xy),missing=groups.filter(g=>!g.xy);
+ $('clearMap').hidden=!!placed.length;
+ $('clearMap').textContent=groups.length?'Sin puntos · Ver decretos':'Sin resultados · Limpiar filtros';const list=$('list');
  list.replaceChildren();list.scrollTop=0;
  $('count').textContent=groups.reduce((sum,g)=>sum+g.rows.length,0);
  $('count').title='Decretos de clausura que coinciden';
- $('summary').textContent=qty(groups.length,'dirección','direcciones');
+ $('summary').textContent=qty(placed.length,'dirección en mapa','direcciones en mapa');
  $('near').setAttribute('aria-pressed',settings.near);
  $('filters').classList.toggle('active',!!(settings.reason||settings.near||settings.state!=='all'));
  document.querySelectorAll('[data-days]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.days===settings.period));
@@ -123,9 +136,17 @@ function render(){
  for(const [label,key,v] of [[settings.near?'Baquedano · 2 km':'','near',false],[settings.reason,'reason',''],[settings.state==='all'?'':stateNames[settings.state],'state','all']]){
    if(!label)continue;const x=document.createElement('button');x.textContent=label+' ×';x.onclick=()=>{settings[key]=v;render()};$('applied').append(x);
  }
+ const pending=document.createElement('details');
+ if(missing.length){
+   pending.className='pending';
+   pending.open=!placed.length;
+   const n=missing.reduce((sum,g)=>sum+g.rows.length,0);
+   pending.innerHTML='<summary>'+qty(n,'decreto sin ubicar','decretos sin ubicar')+'</summary><p>La fuente no indica una dirección que podamos ubicar con suficiente precisión. Revisa el documento municipal por número de decreto.</p>';
+   list.append(pending);
+ }
  for(const g of groups){
    const b=document.createElement('button');b.className='row';g.button=b;
-   const c=g.latest,trade=c.trade||'Giro no indicado',extra=new Set(g.rows.map(r=>r.trade)).size-1;
+   const c=g.latest,trade=c.trade||(c.src.slug==='santiago'?(c.unit&&g.rows.length===1?c.unit:g.xy?'Decreto N.º '+c.number:'Dirección pendiente'):'Giro no indicado'),extra=new Set(g.rows.map(r=>r.trade)).size-1;
    const dateLabel={published:'Publ. ',detected:'Det. '}[$('sort').value]||'';
    const stamp=sortDate(g);
    b.innerHTML='<span class="between" style="display:flex;align-items:center">'+tag(g.priority)+'<span class="stamp">'+dateLabel+(stamp?time(stamp):'s/f')+'</span>'+'</span><strong>'+escapeText(g.addr)+'</strong>'+
@@ -134,7 +155,7 @@ function render(){
    b.onclick=()=>openDetail(g.id,false);
    b.onmouseenter=()=>g.marker?.getElement()?.classList.add('over');
    b.onmouseleave=()=>g.marker?.getElement()?.classList.remove('over');
-   list.append(b);
+   (g.xy?list:pending).append(b);
  }
  if(!groups.length){
     list.innerHTML='<div class="empty"><strong>Sin resultados para estos filtros</strong><button class="btn">Limpiar búsqueda y filtros</button></div>';
@@ -143,12 +164,15 @@ function render(){
  fitGroups(groups);showPins(groups,current,settings.near);mode(which)
 }
 function eventCard(c){
+ const origin=c.addressFrom?'<dt>Dirección</dt><dd>Según acto vinculado N.º '+escapeText(c.addressFrom)+'</dd>':'';
+ const table=c.src.slug==='santiago'&&c.source?.startsWith('https://www.portaltransparencia.cl/PortalPdT/')?
+   '<dt>Registro</dt><dd><a class="pdf" target="_blank" rel="noopener noreferrer" href="'+escapeText(c.source)+'">Tabla municipal '+c.date.slice(0,4)+icon('out')+'</a></dd>':'';
  let last=c.history.length?'<div class="history"><strong>Actos vinculados</strong>'+c.history.map(h=>'<p>'+escapeText(h.kind)+time(h.date)+pdf(h,c.src)+'</p>').join('')+'</div>':'';
  return '<article class="case"><div class="between" style="display:flex;align-items:center">'+tag(c)+time(c.date)+'</div>'+
- '<h3>'+escapeText(c.trade||'Giro no indicado')+'</h3><dl>'+(c.unit?'<dt>Unidad</dt><dd>'+escapeText(c.unit)+'</dd>':'')+
+ '<h3>'+escapeText(c.trade||(c.src.slug==='santiago'?'Clausura · N.º '+c.number:'Giro no indicado'))+'</h3><dl>'+(c.unit?'<dt>Unidad</dt><dd>'+escapeText(c.unit)+'</dd>':'')+
  '<dt>Motivo</dt><dd>'+escapeText(c.reason)+'</dd><dt>Decreto</dt><dd>'+fmt(c.date)+' · '+ageText(c)+'</dd>'+
  '<dt>Publicación</dt><dd>'+(c.published?fmt(c.published):'Sin fecha informada')+'</dd>'+
- '<dt>Detección</dt><dd>'+fmt(c.detected||c.src.db.checked)+'</dd><dt>Documento</dt><dd>'+pdf(c,c.src)+'</dd></dl>'+last+'</article>';
+ '<dt>Detección</dt><dd>'+fmt(c.detected||c.src.db.checked)+'</dd><dt>Documento</dt><dd>'+pdf(c,c.src)+'</dd>'+table+origin+'</dl>'+last+'</article>';
 }
 function openDetail(id,fromMap){
  const g=groups.find(v=>v.id===id);if(!g)return;
@@ -194,15 +218,16 @@ function sourceList(){
     const db=src.db;
     const last=db.months?.at(-1);
     const coverage=last?' · Hasta '+new Intl.DateTimeFormat('es-CL',{month:'long',year:'numeric',timeZone:'UTC'}).format(new Date(last+'-01')):'';
-    return '<p><b>'+src.city+' · '+qty(db.cases.length,'clausura','clausuras')+'</b><br>Consulta del '+fmt(db.checked)+coverage+'<br><a href="'+src.url+'" target="_blank" rel="noopener noreferrer">'+src.title+' ↗</a></p>';
+    return '<p><b>'+src.city+' · '+qty(db.cases.filter(inRange).length,'clausura','clausuras')+'</b><br>Consulta del '+fmt(db.checked)+coverage+'<br><a href="'+src.url+'" target="_blank" rel="noopener noreferrer">'+src.title+' ↗</a></p>';
  }).join('');
 }
-$('source').onclick=()=>modal('Fuentes oficiales',sourceList()+'<p>Desde enero de 2026. La municipalidad puede publicar un decreto días o semanas después de emitirlo. Se incluyen órdenes explícitas de clausura y se excluyen las simples suspensiones de patente.</p>');
+$('source').onclick=()=>modal('Fuentes oficiales',sourceList()+'<p>Se muestran los últimos doce meses según la fecha del decreto. Providencia y Las Condes tienen cobertura desde enero de 2026. Santiago usa los decretos de Segunda Sección. La municipalidad puede publicar un decreto días o semanas después de emitirlo. Se incluyen órdenes explícitas de clausura y se excluyen las simples suspensiones de patente.</p>');
 $('info').onclick=()=>{
- const other=sources.flatMap(src=>src.db.other.map(e=>({...e,src})));
+ const other=sources.flatMap(src=>src.db.other.filter(inRange).map(e=>({...e,src})));
  modal('Sobre el registro',sourceList()+
+ '<p><b>Último año</b><br>Desde el '+fmt(yearStart(lastDay))+' hasta el '+fmt(lastDay)+'. Santiago usa los decretos de Segunda Sección (MU308). Solo las órdenes con ubicación comprobable en la tabla o un acto vinculado tienen pin. Puedes consultar las demás en «Decretos sin ubicar». La comuna no siempre indica el motivo o el giro.</p>'+
  '<p><b>Tres fechas distintas</b><br>El decreto ordena la medida. La publicación es la fecha informada por el municipio. La detección indica cuándo la encontró Radar Urbano por primera vez en su historial. Puedes ordenar por cualquiera de estas fechas. Los filtros de 7 y 30 días siempre usan el decreto.</p>'+
- '<p><b>Prioridad por fecha del decreto</b><br>Rojo para hoy y los seis días anteriores, naranja para los 23 anteriores y verde para los más antiguos. El gris indica un alzamiento vinculado. La antigüedad se calcula en hora de Chile. No indica gravedad ni confirma el cierre actual.</p>'+
+ '<p><b>Prioridad por fecha del decreto</b><br>Rojo para hoy y los seis días anteriores, naranja para los 23 anteriores y verde para los más antiguos. El gris indica un alzamiento total o una suspensión vinculada. La antigüedad se calcula en hora de Chile. No indica gravedad ni confirma el cierre actual.</p>'+
  '<p><b>Cómo leer el mapa</b><br>Los círculos agrupan direcciones cercanas. Tócalos para acercarte. El número de cada pin indica cuántas clausuras coinciden en esa dirección. El color prioriza la más reciente sin alzamiento total vinculado. Los alzamientos temporales y parciales se distinguen en la ficha. El filtro de Baquedano usa distancia en línea recta desde el metro.</p>'+
  '<p><b>Precisión</b><br>Se localizaron '+cases.filter(c=>c.point).length+' decretos, '+cases.filter(c=>c.point&&c.precision!=='numeración').length+' de ellos por aproximación. Las direcciones sin coordenadas permanecen en la lista. Los trazos finos unen pines cercanos con su posición. Los giros y motivos son resúmenes. Consulta los PDF para ver el texto íntegro.</p>'+
  '<p>Mapa e índice de direcciones © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap y colaboradores</a> (ODbL), extracto de <a href="https://download.bbbike.org/osm/bbbike/Santiago/" target="_blank" rel="noopener">BBBike</a>. Proyecto independiente.</p>'+
@@ -212,7 +237,7 @@ $('close').onclick=()=>$('dialog').close();
 $('dialog').onclick=e=>{if(e.target===$('dialog'))$('dialog').close()};
 $('fit').onclick=()=>{if(current)closeDetail(true);fitGroups(groups)};
 $('plus').onclick=()=>map.zoomIn();$('minus').onclick=()=>map.zoomOut();
-$('clearMap').onclick=()=>reset(true);
+$('clearMap').onclick=()=>{if(groups.length){mode('list');$('list').querySelector('.pending').open=true}else reset(true)};
 $('city').onchange=()=>{changeCity($('city').value);render()};
 window.addEventListener('hashchange',()=>{changeCity(location.hash.slice(1));render()});
 $('query').oninput=render;$('sort').onchange=render;
@@ -221,6 +246,14 @@ $('near').onclick=()=>{settings.near=!settings.near;render()};
 $('switch').onclick=()=>mode(which==='map'?'list':'map');
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&current&&!$('dialog').open)closeDetail(false)});
 window.addEventListener('resize',()=>{map.invalidateSize({animate:false});if(!current)fitGroups(groups);draw()});
-let lastDay=localDay();
-setInterval(()=>{if(lastDay!==localDay()){lastDay=localDay();header();render()}},60000);
+function renew(){
+ const day=localDay();
+ if(lastDay!==day){
+   lastDay=day;cases=activeCases();
+   if($('dialog').open)$('dialog').close();
+   $('detail').replaceChildren();render();
+ }
+}
+document.addEventListener('visibilitychange',renew);
+setInterval(renew,60000);
 changeCity(location.hash.slice(1));render();

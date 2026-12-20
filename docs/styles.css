@@ -176,3 +176,23 @@ summary{cursor:pointer;font-weight:650;color:var(--green)}
  #city{width:111px;font-size:11px}
 }
 @media(max-height:560px){.legend{display:none}}
+
+.pending{background:#f7f9f8;border-bottom:1px solid var(--line)}
+.pending summary{padding:11px 23px;font-size:13px}
+.pending p{padding:0 23px 14px;color:#546662;font-size:13px;line-height:1.5}
+.pending .row{background:#fcfdfc}
+.pending .row:hover{background:#f3f8f5}
+.pending[open]{border-bottom:2px solid #b9cdc4}
+.period button:first-child{flex:1.08}
+#summary{line-height:1.2}
+@media(max-width:740px){
+ #city{width:126px}
+ .pending summary,.pending p{padding-inline:17px}
+ .period button{font-size:12px}
+}
+@media(max-width:350px){
+ #city{width:116px;font-size:11px}
+ .period button{font-size:11px}
+ .order{font-size:12px}
+ .order select{max-width:129px}
+}

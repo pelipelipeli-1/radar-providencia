@@ -2,20 +2,22 @@
 // Los marcadores se proyectan siempre con Leaflet, incluidos los acercamientos.
 const baquedano=[-33.4372174,-70.6334109];
 const map=L.map('map',{zoomControl:false,attributionControl:false,zoomSnap:.1,zoomDelta:.75,
-  minZoom:10.5,maxZoom:18,zoomAnimation:false,markerZoomAnimation:false,
-  maxBounds:[[-33.475,-70.67],[-33.341,-70.45]],maxBoundsViscosity:.8});
+  minZoom:10,maxZoom:18,zoomAnimation:false,markerZoomAnimation:false,
+  maxBounds:[[-33.57,-70.77],[-33.30,-70.39]],maxBoundsViscosity:.8});
 map.setView([-33.432,-70.619],14);
 const plane=L.DomUtil.create('canvas','leaflet-layer leaflet-zoom-hide',map.getPane('tilePane'));
 plane.style.pointerEvents='none';
 // Los límites se dibujan por separado para no trazar una línea artificial entre comunas.
-for (const [key,rows] of Object.entries(ORIENTE.shapes)) {
-  (BASE.shapes[key]??=[]).push(...rows);
+for(const sector of [ORIENTE,CENTRO]){
+  for(const [key,rows] of Object.entries(sector.shapes)){
+    (BASE.shapes[key]??=[]).push(...rows);
+  }
+  BASE.names.push(...sector.names);
+  BASE.metros.push(...sector.metros);
 }
-BASE.names.push(...ORIENTE.names);
 BASE.names.sort((a,b)=>b[0]-a[0]);
-BASE.metros.push(...ORIENTE.metros);
 const roadShapes={};
-for(const [key,rows] of Object.entries({...BASE.shapes,boundary:[BASE.boundary,ORIENTE.boundary]})){
+for(const [key,rows] of Object.entries({...BASE.shapes,boundary:[BASE.boundary,ORIENTE.boundary,CENTRO.boundary]})){
   const path=new Path2D();
   for (const r of rows) {
     path.moveTo(r[0],r[1]); for(let i=2;i<r.length;i+=2)path.lineTo(r[i],r[i+1]);
@@ -23,6 +25,9 @@ for(const [key,rows] of Object.entries({...BASE.shapes,boundary:[BASE.boundary,O
   roadShapes[key]=path;
 }
 const landmarks=[
+ ['BARRIO YUNGAY',-33.4369,-70.6745],['BARRIO BRASIL',-33.4403,-70.6653],
+ ['Parque O’Higgins',-33.463,-70.6605,'park'],['FRANKLIN',-33.4726,-70.6465],
+ ['BARRIO REPÚBLICA',-33.4525,-70.6665],['Parque de los Reyes',-33.4265,-70.668,'park'],
  ['LAS CONDES',-33.4224,-70.5557],['VITACURA',-33.3888,-70.5672],['LA REINA',-33.449,-70.546],
  ['LO BARNECHEA',-33.3598,-70.517],['SANTIAGO',-33.4444,-70.651],
  ['Parque Araucano',-33.4019,-70.5733,'park'],['Parque Padre Hurtado',-33.4366,-70.539,'park'],
@@ -72,7 +77,7 @@ function draw(){
  if(z<16)for(const [t,y,x,k] of landmarks){
    if(z<13.4&&!['LAS CONDES','PROVIDENCIA','VITACURA','LA REINA','LO BARNECHEA','SANTIAGO','ÑUÑOA','EL GOLF','Parque Araucano','CERRO SAN CRISTÓBAL'].includes(t))continue;
    if((t==='PARQUE BUSTAMANTE'||t==='Plaza Inés de Suárez'||t==='Parque de las Esculturas')&&z<14.8)continue;
-   label(t,X((x+70.6)*1e5),Y((-y-33.4)*1e5),k?11:['PROVIDENCIA','LAS CONDES'].includes(t)&&z>13.25?15:12,k==='park'?'#579069':k==='water'?'#3882a9':'#81908b',k==='water'?-.45:0,700)
+   label(t,X((x+70.6)*1e5),Y((-y-33.4)*1e5),k?11:['SANTIAGO','PROVIDENCIA','LAS CONDES'].includes(t)&&z>13.25?15:12,k==='park'?'#579069':k==='water'?'#3882a9':'#81908b',k==='water'?-.45:0,700)
  }
  for(const [t,x,y] of BASE.metros)if(t==='Baquedano'||z>=14.45)label(t,X(x)+25,Y(y),11,'#526988',0,700,true);
  for(const [k,n,x1,y1,x2,y2] of BASE.names){
@@ -92,9 +97,12 @@ const area=L.circle(baquedano,{radius:2000,fillColor:'#3a9569',fillOpacity:.06,d
 const anchor=L.circleMarker(baquedano,{radius:5,weight:2,color:'#fff',fillColor:'#2a5c88',fillOpacity:1,interactive:false});
 function fitGroups(items){
  const pos=items.filter(g=>g.xy).map(g=>g.xy);
- if(!pos.length){map.setView(document.getElementById('city').value==='las-condes'?[-33.403,-70.56]:[-33.432,-70.619],13.5,{animate:false});return}
+ if(!pos.length){
+   const centers={'las-condes':[-33.403,-70.56],santiago:[-33.45,-70.657]};
+   map.setView(centers[document.getElementById('city').value]||[-33.432,-70.619],13.5,{animate:false});return
+ }
  const mobile=map.getSize().x<520;
- map.fitBounds(pos,{paddingTopLeft:[mobile?46:80,90],paddingBottomRight:[mobile?75:87,mobile?146:106],maxZoom:16,animate:false});
+ map.fitBounds(pos,{paddingTopLeft:[mobile?54:80,90],paddingBottomRight:[mobile?75:87,mobile?170:110],maxZoom:16,animate:false});
 }
 function placePins(){
  // Desplaza iconos que se superponen. Siempre conserva un conector al punto original.

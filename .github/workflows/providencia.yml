@@ -34,7 +34,10 @@ jobs:
           key: radar-v2-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
             radar-v2-
-      - name: Actualizar Providencia y Las Condes
+      - name: Preparar la descarga CSV de Santiago
+        run: python -m pip install --disable-pip-version-check --retries 2 --timeout 20 playwright==1.62.0
+        continue-on-error: true
+      - name: Actualizar Providencia, Las Condes y Santiago
         run: python -m scripts.refresh
       - name: Revisar JavaScript
         run: |
@@ -43,6 +46,8 @@ jobs:
           node --check docs/datos.js
           node --check docs/condes.js
           node --check docs/oriente.js
+          node --check docs/santiago.js
+          node --check docs/centro.js
           python -m unittest discover -s tests -v
       - name: Guardar historial de detección
         uses: actions/cache/save@v4

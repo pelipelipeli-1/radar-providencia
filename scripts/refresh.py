@@ -3,22 +3,29 @@ import gzip, json
 from pathlib import Path
 from datetime import datetime
 from zoneinfo import ZoneInfo
-from . import update as prov, las_condes as lc
+from . import update as prov, las_condes as lc, santiago as stgo
+import csv
 
 ROOT=Path(__file__).resolve().parents[1]
 STATE=ROOT/'.estado'
 SOURCES={'Providencia':('datos.js','REGISTRO','calles.json.gz'),
-         'Las Condes':('condes.js','CONDES','calles_lc.json.gz')}
+         'Las Condes':('condes.js','CONDES','calles_lc.json.gz'),
+         'Santiago':('santiago.js','SANTIAGO','calles_stgo.json.gz')}
 
 def key(c):
     return (c['date'], c['number'], c.get('address',''), c.get('unit',''))
 
 def mark_seen(data,previous):
-    known={key(c):c.get('detected',previous['checked']) for c in previous.get('cases',[])}
+    # En Santiago una referencia posterior puede completar una dirección vacía.
+    identify = (lambda c: (c['date'], c['number'])) if 'years' in data else key
+    known={identify(c):c.get('detected',previous['checked']) for c in previous.get('cases',[])}
     for case in data['cases']:
-        case['detected']=known.get(key(case),data['checked'])
+        case['detected']=known.get(identify(case),data['checked'])
 
 def validate(city,data,previous):
+    if city == 'Santiago':
+        stgo.validate(data, datetime.fromisoformat(data['checked']).date(), previous)
+        return
     cases=data['cases']
     floor=65 if city=='Providencia' else 10
     if len(cases)<floor or len(cases)<len(previous.get('cases',[]))*.95:
@@ -61,6 +68,13 @@ def build(today,local=None,remember=True):
             if city=='Providencia':
                 raw=(local/'provi.csv').read_bytes() if local else prov.download()
                 data=prov.parse(raw,today,index)
+            elif city == 'Santiago':
+                if local:
+                    tables = {y: ((local/f'stgo{y}.csv').read_bytes(), None)
+                              for y in (today.year-1, today.year)}
+                else:
+                    tables = stgo.portal.download(today)
+                data = stgo.parse(tables, today, index)
             else:
                 def get(url):
                     if not local:return lc.download(url)
@@ -70,10 +84,13 @@ def build(today,local=None,remember=True):
             validate(city,data,old)
             mark_seen(data,old)
             updated+=1
-        except (OSError,ValueError,KeyError,IndexError) as exc:
+        except (OSError,ValueError,KeyError,IndexError,csv.Error) as exc:
             if local or not old:raise
             print(f'::warning::{city}: consulta fallida ({type(exc).__name__}). Se conserva la última versión válida del {old["checked"]}.')
             data=dict(old,stale=True)
+            if city == 'Santiago':
+                print('MU308:', str(exc).splitlines()[0][:180])
+                stgo.trim(data, today)
         encoded=json.dumps(data,ensure_ascii=False,separators=(',',':')).replace('<','\\u003c')
         path.write_text('window.'+variable+'='+encoded+';\n',encoding='utf8')
         if remember and not data.get('stale'):

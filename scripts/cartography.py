@@ -7,17 +7,17 @@ from collections import defaultdict
 from update import streetkey
 ROOT=Path(__file__).resolve().parents[1]
 
-def make(roads,areas,points,metros,poly,extension=False):
+def make(roads,areas,points,metros,poly,extension=False,centro=False):
     from PIL import Image,ImageDraw
     def pos(x,y):return round((x+70.7)*50000),round((y+33.5)*50000)
     m=Image.new('1',(14000,8500))
     ImageDraw.Draw(m).polygon([pos(x,y) for x,y in poly],fill=1)
     addresses=defaultdict(list)
     for s,n,y,x in points:
-        if not (-70.673<x<-70.45 and -33.476<y<-33.34) or not m.getpixel(pos(x,y)) or not n.isdigit() or ';' in s:continue
+        if not inzone(x,y) or not m.getpixel(pos(x,y)) or not n.isdigit() or ';' in s:continue
         key=streetkey(s)
         addresses[key].append([n,y,x])
-    with gzip.open(ROOT/'scripts'/('calles_lc.json.gz' if extension else 'calles.json.gz'),'wt') as f:json.dump(addresses,f,separators=(',',':'),ensure_ascii=False)
+    with gzip.open(ROOT/'scripts'/('calles_stgo.json.gz' if centro else 'calles_lc.json.gz' if extension else 'calles.json.gz'),'wt') as f:json.dump(addresses,f,separators=(',',':'),ensure_ascii=False)
     def xy(x,y):return [round((x+70.6)*1e5),round((-y-33.4)*1e5)]
     def flat(c):return [v for p in c for v in xy(*p)]
     shapes=defaultdict(list)
@@ -38,11 +38,12 @@ def make(roads,areas,points,metros,poly,extension=False):
             if 'Mapocho' in n:shapes['river'].append(flat(c))
         elif c[0]==c[-1] and (max(x for x,y in c)-min(x for x,y in c))>.00013:shapes[k].append(flat(c))
     out={'shapes':shapes,'names':[r[1:] for r in sorted(names.values(),key=lambda r: (-r[1],-r[0])) if r[0]>.00058], 'metros':[[n,*xy(x,y)] for n,y,x in metros if n not in ('Cumbre','Pío Nono')],'boundary':flat(poly)}
-    fname,variable=('oriente.js','ORIENTE') if extension else ('base.js','BASE')
+    fname,variable=('centro.js','CENTRO') if centro else ('oriente.js','ORIENTE') if extension else ('base.js','BASE')
     (ROOT/'docs'/fname).write_text('window.'+variable+'='+json.dumps(out,separators=(',',':'),ensure_ascii=False)+';\n',encoding='utf8')
 roads=[];points=[];metros=[];areas=[]
 def original(x,y):return -70.673<x<-70.555 and -33.476<y<-33.39
-def inzone(x,y):return -70.673<x<-70.45 and -33.476<y<-33.34
+def east(x,y):return -70.673<x<-70.45 and -33.476<y<-33.34
+def inzone(x,y):return east(x,y) or (-70.699<x<-70.615 and -33.493<y<-33.41)
 def node(t,x,y):
  if t.get('addr:housenumber') and t.get('addr:street'):points.append([t['addr:street'],t['addr:housenumber'], round(y,6),round(x,6)])
  if t.get('railway')=='station' and t.get('name'):metros.append([t['name'],y,x])
@@ -82,9 +83,14 @@ def boundary(file,relation):
 if __name__=='__main__':
     file=sys.argv[1]
     Geo().apply_file(file,locations=True)
-    for ext,relation in [(False,162983),(True,162991)]:
-        def belongs(x,y):return original(x,y)!=ext
-        make([r for r in roads if belongs(*r[2][0])],
-             [a for a in areas if belongs(*a[2][0])],
-             [p for p in points if ext or original(p[3],p[2])],
-             [m for m in metros if belongs(m[2],m[1])],boundary(file,relation),ext)
+    if '--centro' not in sys.argv:
+        for ext,relation in [(False,162983),(True,162991)]:
+            def belongs(x,y):return east(x,y) and original(x,y)!=ext
+            make([r for r in roads if belongs(*r[2][0])],
+                 [a for a in areas if belongs(*a[2][0])],
+                 [p for p in points if ext or original(p[3],p[2])],
+                 [m for m in metros if belongs(m[2],m[1])],boundary(file,relation),ext)
+
+    make([r for r in roads if not east(*r[2][0])],
+         [a for a in areas if not east(*a[2][0])],points,
+         [m for m in metros if not east(m[2],m[1])],boundary(file,164609),centro=True)
