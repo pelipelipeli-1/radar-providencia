@@ -98,3 +98,58 @@ class SantiagoTest(TestCase):
             if 'addressFrom' in c:
                 self.assertIn(c['addressFrom'], [a['number'] for a in c['history']])
             self.assertLessEqual(c['detected'], db['checked'])
+
+
+class CatalogueTest(TestCase):
+    def test_range_search_excludes_unrelated_rows_and_preserves_split_lines(self):
+        from unittest.mock import patch
+
+        def line(org, page_id):
+            fields = [str(page_id), '1', 'Página', 'Organismo', org] + ['dato'] * 15
+            return (';'.join(fields) + '\r\n').encode('latin1')
+
+        raw = (line('AA001', 1) * 8500 + line('MU307', 2) * 12000 +
+               line('MU308', 62076743) * 900 + line('MU308', 61172851) +
+               line('MU308', 60446600) + line('MU309', 1) * 5000)
+
+        class File:
+            total = len(raw)
+            def read(self, start, size):
+                return raw[start:start+size]
+
+        with patch.object(st.portal, 'CHUNK', 65536):
+            rows = list(st.portal.municipality(File()))
+        self.assertEqual(len(rows), 901)
+        self.assertEqual(set(r[4] for r in rows), {'MU308'})
+        self.assertEqual(rows[-1][0], '61172851')
+
+    def test_matching_original_and_annual_csv(self):
+        sample = ['62076743','58656102','Pagina Actos/Decretos Sección 2da Municipal/Decretos Sección 2da 2026',
+                  'Municipalidad de Santiago','MU308','2026/12/16','2026','Noviembre',
+                  'Otros','Decreto','DECRETO SECCIÓN 2DA.','10627','2026/11/20 00:00:00.000',
+                  '2026/12/14 00:00:00.000','','No','','CLAUSURA VICTORIA N10161020 LOCAL 31',
+                  'a href=https://transparencia.munistgo.cl/web2/file/tei/INFORMATICA%202014/DECRETOS%202DA/2026/10627.pdf target=_blankEnlace/a','SÍ']
+        next_year = date(2027,1,15)
+        tables,pages = st.portal.extract([sample, sample[:-1]+['NO']],next_year)
+        self.assertEqual(tables[2026][1],1)
+        index = {'VICTORIA': [['1016',-33.46,-70.65]]}
+        actual = st.parse(tables,next_year,index,pages)
+        expected = st.parse({2026:table((10627,'20/11/2026','CLAUSURA VICTORIA N°1016-1020, LOCAL 31'))},
+                            next_year,index)
+        a,b = actual['cases'][0], expected['cases'][0]
+        for key in ('date','url','address','point','number','unit','source'):
+            self.assertEqual(a[key],b[key])
+        self.assertEqual(a['published'],'2026-12-14')
+        self.assertEqual(st.portal.restore('CLAUSURA VICTORIA N1234',2026,'10627'),'CLAUSURA VICTORIA N1234')
+
+    def test_unchanged_catalogue_still_expires_old_decrees(self):
+        from unittest.mock import patch
+        today=date(2026,12,21)
+        db=st.parse({2025:table((3,'20/12/2025','CLAUSURA'))},TODAY,STREETS)
+        db.update(catalogVersion='stable')
+        with patch.object(st.portal, 'Catalogue') as catalog:
+            catalog.return_value.version='stable'
+            fresh=st.fetch(today,{},db)
+            self.assertEqual(fresh['cases'],[])
+            self.assertEqual(fresh['checked'],'2026-12-21')
+            catalog.return_value.read.assert_not_called()

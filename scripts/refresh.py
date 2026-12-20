@@ -72,9 +72,9 @@ def build(today,local=None,remember=True):
                 if local:
                     tables = {y: ((local/f'stgo{y}.csv').read_bytes(), None)
                               for y in (today.year-1, today.year)}
+                    data = stgo.parse(tables, today, index)
                 else:
-                    tables = stgo.portal.download(today)
-                data = stgo.parse(tables, today, index)
+                    data = stgo.fetch(today, index, old)
             else:
                 def get(url):
                     if not local:return lc.download(url)

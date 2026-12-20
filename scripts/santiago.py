@@ -89,7 +89,8 @@ def rows(raw, year, expected):
     return items
 
 
-def parse(tables, today, index):
+def parse(tables, today, index, pages=None):
+    pages = pages or portal.PAGES
     first = start_day(today)
     events, references = {}, defaultdict(list)
     for year, (raw, expected) in tables.items():
@@ -112,7 +113,7 @@ def parse(tables, today, index):
             except ValueError:
                 published = None
             ev = dict(number=number, date=date.isoformat(), kind=kind, url=url, published=published,
-                      source=portal.TABLE + portal.PAGES[year] if year in portal.PAGES else portal.SEARCH)
+                      source=portal.TABLE + pages[year] if year in pages else portal.SEARCH)
             if kind == 'Clausura':
                 ev.update(address='', unit='', point=None, precision='pendiente', trade='',
                           reason='Consultar el decreto original', history=[])
@@ -169,4 +170,17 @@ def trim(data, today):
     for key in ('cases', 'other'):
         data[key] = [e for e in data[key] if first <= e['date'] <= today.isoformat()]
     data['count'] = len(data['cases']) + len(data['other']) + sum(len(c['history']) for c in data['cases'])
+    return data
+
+
+def fetch(today, index, old):
+    catalog = portal.Catalogue()
+    if (old.get('catalogVersion') == catalog.version
+            and old['checked'][:4] == str(today.year) and old['checked'] <= today.isoformat()):
+        print('MU308: catálogo oficial sin cambios. Se recalcula el corte anual.')
+        return trim(dict(old, checked=today.isoformat(), stale=False), today)
+    tables, pages = portal.extract(portal.municipality(catalog), today)
+    print('MU308: filas del catálogo CPLT', {year: n for year, (_, n) in tables.items()})
+    data = parse(tables, today, index, pages=pages)
+    data['catalogVersion'] = catalog.version
     return data

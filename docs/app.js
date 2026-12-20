@@ -218,7 +218,8 @@ function sourceList(){
     const db=src.db;
     const last=db.months?.at(-1);
     const coverage=last?' · Hasta '+new Intl.DateTimeFormat('es-CL',{month:'long',year:'numeric',timeZone:'UTC'}).format(new Date(last+'-01')):'';
-    return '<p><b>'+src.city+' · '+qty(db.cases.filter(inRange).length,'clausura','clausuras')+'</b><br>Consulta del '+fmt(db.checked)+coverage+'<br><a href="'+src.url+'" target="_blank" rel="noopener noreferrer">'+src.title+' ↗</a></p>';
+    const catalog=src.slug==='santiago'?'<br><a href="https://opendata.portaltransparencia.cl/dataset/ta-actos-terceros-reservados" target="_blank" rel="noopener noreferrer">Datos abiertos del Consejo para la Transparencia ↗</a><br>La descarga nacional puede tener rezago respecto del buscador.':'';
+    return '<p><b>'+src.city+' · '+qty(db.cases.filter(inRange).length,'clausura','clausuras')+'</b><br>Consulta del '+fmt(db.checked)+coverage+'<br><a href="'+src.url+'" target="_blank" rel="noopener noreferrer">'+src.title+' ↗</a>'+catalog+'</p>';
  }).join('');
 }
 $('source').onclick=()=>modal('Fuentes oficiales',sourceList()+'<p>Se muestran los últimos doce meses según la fecha del decreto. Providencia y Las Condes tienen cobertura desde enero de 2026. Santiago usa los decretos de Segunda Sección. La municipalidad puede publicar un decreto días o semanas después de emitirlo. Se incluyen órdenes explícitas de clausura y se excluyen las simples suspensiones de patente.</p>');
