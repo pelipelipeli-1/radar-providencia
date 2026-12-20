@@ -5,6 +5,7 @@ from pathlib import Path
 from datetime import datetime
 from zoneinfo import ZoneInfo
 from . import update as prov, las_condes as lc, santiago as stgo
+from . import decretos
 import csv
 
 ROOT=Path(__file__).resolve().parents[1]
@@ -92,6 +93,8 @@ def build(today,local=None,remember=True):
             if city == 'Santiago':
                 print('MU308:', str(exc).splitlines()[0][:180])
                 stgo.trim(data, today)
+        if city == 'Santiago' and not local:
+            decretos.check_documents(data['cases'])
         encoded=json.dumps(data,ensure_ascii=False,separators=(',',':')).replace('<','\\u003c')
         path.write_text('window.'+variable+'='+encoded+';\n',encoding='utf8')
         if remember and not data.get('stale'):
