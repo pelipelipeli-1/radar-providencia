@@ -25,6 +25,11 @@ header{height:var(--header);padding:0 26px;border-bottom:1px solid var(--line);f
 .btn:hover,#info:hover,.controls button:hover,#near:hover,.back:hover,#close:hover{background:#eff5f1;text-decoration:none}
 #source{padding:0 14px;height:37px;font-size:13px;color:var(--green)}
 #source svg,#checked svg{width:15px}
+#excel{height:38px;white-space:nowrap;padding:0 14px;border-radius:10px;font-size:13px;color:#fff;background:var(--green)}
+#excel:hover{background:#0a3c32}
+#excel:active{background:#092e27}
+#excel:disabled{opacity:.7;cursor:progress}
+#exportStatus:not(:empty){position:fixed;right:16px;top:calc(var(--header) + 8px);padding:12px 16px;border-radius:10px;color:white;background:#103f38;box-shadow:var(--shadow);max-width:min(380px,calc(100% - 32px));z-index:10;font-size:13px;line-height:1.45;pointer-events:none}
 #info,#close{width:32px;height:32px;border-radius:9px}
 #info svg,#close svg{width:21px;height:21px}
 main{flex:1;min-height:0;display:flex}
@@ -157,11 +162,18 @@ summary{cursor:pointer;font-weight:650;color:var(--green)}
  .legend{grid-template-columns:auto auto auto auto;gap:18px;bottom:26px;left:50%;transform:translateX(-50%);white-space:nowrap}
  .legend b{display:none}
 }
-@media(max-width:950px){
+@media(max-width:1080px){
  #source{display:none}
  .territory{margin-left:auto}
  .headerRight{margin-left:0}
 }
+@media(max-width:875px){
+ #excel span span{display:none}
+ #excel{padding:0 10px;gap:5px}
+}
+@media(max-width:795px){#checked{display:none}}
+@media(max-width:465px){.brand span{display:none}}
+@media(max-width:350px){#excel{padding:0 8px}}
 @media(max-width:740px){
  #checked{display:none}
  .brand{gap:7px}

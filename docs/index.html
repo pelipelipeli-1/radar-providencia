@@ -10,7 +10,7 @@
 </head>
 <body>
 <header>
-  <div class="brand"><svg width="36" height="36" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="12" fill="#103f38"/><path d="M9 20a11 11 0 1 1 22 0c0 6-7 11-11 14-4-3-11-8-11-14Z" fill="#c3f477"/><circle cx="20" cy="20" r="5.4" fill="#103f38"/><path d="m20 20 10-12" stroke="#103f38" stroke-width="2.1"/><circle cx="20" cy="20" r="2.5" fill="white"/></svg>Radar urbano</div>
+  <div class="brand"><svg width="36" height="36" viewBox="0 0 40 40" role="img" aria-label="Radar urbano"><rect width="40" height="40" rx="12" fill="#103f38"/><path d="M9 20a11 11 0 1 1 22 0c0 6-7 11-11 14-4-3-11-8-11-14Z" fill="#c3f477"/><circle cx="20" cy="20" r="5.4" fill="#103f38"/><path d="m20 20 10-12" stroke="#103f38" stroke-width="2.1"/><circle cx="20" cy="20" r="2.5" fill="white"/></svg><span aria-hidden="true">Radar urbano</span></div>
   <label class="territory"><i data-i="pin"></i><select id="city" aria-label="Comuna">
     <option value="all">Todas las comunas</option>
     <option value="santiago">Santiago</option>
@@ -19,9 +19,11 @@
   </select></label>
   <div class="headerRight"><span id="checked"></span>
     <button class="btn" id="source">Fuentes oficiales <i data-i="file"></i></button>
+    <button id="excel" type="button" aria-label="Descargar Excel de todas las comunas" title="Descargar Excel de todas las comunas del último año, incluso con filtros activos"><i data-i="download"></i><span><span>Descargar </span>Excel</span></button>
     <button id="info" title="Acerca de los datos" aria-label="Acerca de los datos"><i data-i="info"></i></button>
   </div>
 </header>
+<div id="exportStatus" role="status" aria-live="polite"></div>
 <main>
   <aside>
     <div class="tools">
@@ -65,6 +67,8 @@
 <script src="centro.js"></script>
 <script src="santiago.js"></script>
 <script src="map.js"></script>
+<script src="xlsx.js"></script>
+<script src="excel.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

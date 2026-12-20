@@ -8,6 +8,17 @@ Mapa independiente de los decretos de clausura comercial de las municipalidades 
 
 Clona el repositorio o descomprime el ZIP y abre `docs/index.html` en un navegador moderno. En celular usa **Ver mapa**. El sitio funciona sin conexión salvo los enlaces externos. No requiere claves, base de datos ni instalación. La copia local es una instantánea. El sitio publicado por Actions se actualiza cuando el flujo se ejecuta correctamente. Vuelve a cargar la página para consultar el último resultado.
 
+## Descargar Excel
+
+El botón **Descargar Excel** (en celular, **Excel**) guarda un archivo `Radar_Urbano_AAAA-MM-DD.xlsx` generado en el navegador con todas las comunas del último año. La fecha del nombre corresponde a la descarga en hora de Santiago. La columna **Consulta** muestra la fecha de los datos de cada comuna. Si la búsqueda o los filtros reducen la lista, filtra por **En selección → Sí** en Excel para recuperar las coincidencias. El nivel de zoom no limita la descarga.
+
+- **Ubicaciones** reúne los decretos por dirección y comuna. Una dirección queda marcada si coincide al menos uno de sus decretos. La prioridad y el recuento corresponden a todos sus decretos del período.
+- **Clausuras** detalla cada decreto ubicado con su unidad, giro, motivo, fechas y enlaces. Los campos que el municipio no informa quedan vacíos. La distancia al metro Baquedano es en línea recta y las posiciones aproximadas se identifican en la columna **Precisión**.
+- **Sin ubicar** incluye las órdenes que no tienen coordenadas fiables, con el enlace para consultar la fuente.
+- **Actos vinculados** permite revisar alzamientos, suspensiones y otros actos relacionados con el decreto original. Confirma la vigencia con el municipio o el local.
+
+La descarga funciona sin conexión con los datos ya cargados. Vuelve a cargar la página antes de descargar para obtener la última publicación. Un archivo descargado conserva su contenido en la fecha de la descarga.
+
 ## Actualización diaria
 
 [Ver mapa en GitHub Pages](https://pelipelipeli-1.github.io/radar-providencia/) · [Ver ejecuciones](https://github.com/pelipelipeli-1/radar-providencia/actions)
@@ -33,6 +44,7 @@ El mapa y la lista muestran hasta un año calendario hacia atrás desde el día 
 ## Mantenimiento
 
 - `docs/` se publica como sitio estático. `app.js` controla filtros, fichas y prioridad. `map.js` dibuja calles, marcadores y distancias. `styles.css` contiene la presentación.
+- `docs/excel.js` prepara las cuatro hojas a partir de los mismos registros y agrupaciones del mapa. `docs/xlsx.js` contiene la plantilla y genera un archivo de Excel con filtros, fechas, números y enlaces nativos. Los campos públicos se guardan como texto literal, sin evaluar fórmulas.
 - `python -m scripts.refresh` (Python 3.12, ejecutado desde la raíz) actualiza `docs/datos.js`, `docs/condes.js` y `docs/santiago.js` por separado. En Windows puede ser necesario instalar `tzdata`. La automatización solo publica la carpeta docs. No modifica la rama.
 - La caché de Actions `.estado/` mantiene las últimas instantáneas válidas para conservar las primeras detecciones y aislar fallos. Si falta la caché, se usa la versión incluida en el repositorio y la primera detección de altas posteriores podría recalcularse. Un error de consulta mantiene el último conjunto disponible de esa comuna con una advertencia. Si fallan las tres, no se publica y se conserva el despliegue anterior.
 - `scripts/update.py` contiene la lectura de Providencia y utilidades compartidas, `scripts/las_condes.py` interpreta las páginas mensuales de Las Condes. `scripts/portal_santiago.py` comprueba la versión del archivo nacional y el orden por código de organismo y página. Si la versión no cambia se reutiliza el último resultado y se aplica de nuevo el corte de un año. La primera lectura de referencia de diciembre de 2026 usa cerca de 26 MB de los 8 GB nacionales. `scripts/santiago.py` analiza las filas y vincula los actos. Cada municipio vincula decretos con sus propios actos posteriores, sin cruzar números de decreto entre ellos.

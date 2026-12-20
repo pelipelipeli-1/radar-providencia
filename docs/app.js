@@ -6,6 +6,7 @@ const sources=[
  {slug:'las-condes',city:'Las Condes',db:window.CONDES,url:'https://transparencia.lascondes.cl/transparencia/actos_permisos_comerciales.html',title:'Decretos de patentes municipales'}
 ];
 const paths={
+download:'M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5',
 pin:'M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0 M15 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
 out:'M14 4h6v6m0-6L10 14m0-9H5a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1h13a1 1 0 0 0 1-1v-5',
 info:'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0M12 11v6m0-10v.3',
@@ -46,14 +47,15 @@ function tone(c){
  const age=elapsed(c.date);
  return restricted(c)||age<0?'lift':age<7?'hot':age<30?'warm':'cold';
 }
-function tag(c){
+function priorityLabel(c){
  const t=tone(c);
- const label=lifted(c)?'Con alzamiento':suspended(c)?'Con suspensión':partial(c)?'Alzamiento limitado':t==='hot'?'Prioridad alta':t==='warm'?'Reciente':elapsed(c.date)<0?'Revisar fecha':'Anterior';
- return '<span class="tag '+t+'">'+label+'</span>';
+ return lifted(c)?'Con alzamiento':suspended(c)?'Con suspensión':partial(c)?'Alzamiento limitado':t==='hot'?'Prioridad alta':t==='warm'?'Reciente':elapsed(c.date)<0?'Revisar fecha':'Anterior';
 }
+const tag=c=>'<span class="tag '+tone(c)+'">'+priorityLabel(c)+'</span>';
+const officialLink=url=>/^https:\/\/(?:(?:firma|www|transparencia)\.providencia|(?:archivos|transparencia|www)\.lascondes|transparencia\.munistgo|www\.portaltransparencia)\.cl\//i.test(url);
+const mapsLink=(addr,city)=>'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(addr+', '+city+', Chile');
 function pdf(c,source){
- const valid=/^https:\/\/(?:(?:firma|www|transparencia)\.providencia|(?:archivos|transparencia|www)\.lascondes|transparencia\.munistgo|www\.portaltransparencia)\.cl\//i;
- const url=valid.test(c.url)?c.url:valid.test(c.source)?c.source:source.url;
+ const url=officialLink(c.url)?c.url:officialLink(c.source)?c.source:source.url;
  return '<a class="pdf" target="_blank" rel="noopener noreferrer" href="'+escapeText(url)+'">'+(url===c.url?'Decreto N.º ':'Buscar N.º ')+escapeText(c.number)+icon('out')+'</a>';
 }
 function distance(m){return !Number.isFinite(m)?'Sin ubicación':m<1000?Math.round(m/10)*10+' m':(m/1000).toFixed(1).replace('.',',')+' km'}
@@ -86,22 +88,28 @@ function sortDate(g){
  if(key==='detected'||key==='published')return g.rows.map(r=>r[key]||'').sort().at(-1);
  return g.latest.date;
 }
-function filtered(){
- const words=norm($('query').value).split(' ').filter(Boolean), found=new Map();
- for(const c of cases){
-   if($('city').value!=='all'&&c.src.slug!==$('city').value)continue;
-   const age=elapsed(c.date);
-   if(settings.period&&(age<0||age>=settings.period)||settings.near&&c.dist>2000||settings.reason&&c.reason!==settings.reason||
-     settings.state==='open'&&restricted(c)||settings.state==='suspended'&&!suspended(c)||settings.state==='lifted'&&!lifted(c)||settings.state==='partial'&&(!partial(c)||lifted(c))||
-     !words.every(w=>c.text.includes(w)))continue;
+function groupCases(rows){
+ const found=new Map();
+ for(const c of rows){
    if(!found.has(c.id))found.set(c.id,{id:c.id,addr:c.address||'Decreto N.º '+c.number,xy:c.point,dist:c.dist,rows:[]});
    found.get(c.id).rows.push(c)
  }
  for(const g of found.values()){
     g.latest=g.rows[0];g.priority=g.rows.find(c=>!restricted(c))||g.latest;g.tone=tone(g.priority);
  }
+ return Array.from(found.values());
+}
+function filtered(){
+ const words=norm($('query').value).split(' ').filter(Boolean);
+ const selected=cases.filter(c=>{
+   if($('city').value!=='all'&&c.src.slug!==$('city').value)return false;
+   const age=elapsed(c.date);
+   return !(settings.period&&(age<0||age>=settings.period)||settings.near&&c.dist>2000||settings.reason&&c.reason!==settings.reason||
+     settings.state==='open'&&restricted(c)||settings.state==='suspended'&&!suspended(c)||settings.state==='lifted'&&!lifted(c)||settings.state==='partial'&&(!partial(c)||lifted(c)))&&
+     words.every(w=>c.text.includes(w));
+ });
  const sort=$('sort').value;
- return Array.from(found.values()).sort((a,b)=>{
+ return groupCases(selected).sort((a,b)=>{
    if(sort==='near')return a.dist-b.dist;
    return (sort==='old'?1:-1)*sortDate(a).localeCompare(sortDate(b))||b.latest.date.localeCompare(a.latest.date);
  });
@@ -180,7 +188,7 @@ function openDetail(id,fromMap){
  current=id;
  const c=g.latest,all=cases.filter(r=>r.id===id);
  const where=!g.xy?'Sin ubicación cartográfica':(c.precision==='numeración'?'Numeración en OpenStreetMap':'Ubicación aproximada')+' · '+distance(g.dist)+' del metro Baquedano';
- const maps='https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(g.addr+', '+c.src.city+', Chile');
+ const maps=mapsLink(g.addr,c.src.city);
  const box=$('detail');box.hidden=false;
  $('list').inert=true;document.querySelector('.tools').inert=true;
  const matching=new Set(g.rows);
@@ -235,6 +243,10 @@ $('info').onclick=()=>{
  '<details><summary>Otros actos sin vincular ('+other.length+')</summary><p>Incluyen referencias a años anteriores y documentos sin un vínculo inequívoco. No se presentan como nuevas clausuras.</p>'+other.map(e=>'<div class="other">'+e.src.city+' · '+escapeText(e.kind)+' · '+time(e.date)+'<br>'+pdf(e,e.src)+'</div>').join('')+'</details>')
 };
 $('close').onclick=()=>$('dialog').close();
+$('excel').onclick=()=>{
+ renew();
+ downloadExcel(cases,groups,lastDay);
+};
 $('dialog').onclick=e=>{if(e.target===$('dialog'))$('dialog').close()};
 $('fit').onclick=()=>{if(current)closeDetail(true);fitGroups(groups)};
 $('plus').onclick=()=>map.zoomIn();$('minus').onclick=()=>map.zoomOut();
