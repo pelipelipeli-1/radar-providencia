@@ -1,5 +1,6 @@
 """Actualización independiente, con última versión válida y primera detección por comuna."""
-import gzip, json
+import gzip, json, os, re
+from hashlib import sha256
 from pathlib import Path
 from datetime import datetime
 from zoneinfo import ZoneInfo
@@ -99,5 +100,18 @@ def build(today,local=None,remember=True):
         print(city,data['checked'],len(data['cases']),'clausuras,',len({c['address'] for c in data['cases'] if c['point']}),'direcciones ubicadas')
     if not updated:raise RuntimeError('Ninguna fuente respondió. Se conserva el sitio publicado.')
 
+def version_assets(folder):
+    """Evita mezclar los datos de una publicación con scripts de otra en Pages."""
+    page = folder / 'index.html'
+    def version(match):
+        path = match['path']
+        digest = sha256((folder / path).read_bytes()).hexdigest()[:16]
+        return f'{match["attr"]}="{path}?v={digest}"'
+    html = re.sub(r'(?P<attr>src|href)="(?P<path>[\w.-]+\.(?:js|css))(?:\?v=[a-f0-9]+)?"',
+                  version, page.read_text(encoding='utf8'))
+    page.write_text(html, encoding='utf8')
+
 if __name__=='__main__':
     build(datetime.now(ZoneInfo('America/Santiago')).date())
+    if os.environ.get('GITHUB_ACTIONS') == 'true':
+        version_assets(ROOT / 'docs')
