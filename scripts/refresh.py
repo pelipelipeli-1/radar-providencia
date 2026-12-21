@@ -1,5 +1,6 @@
 """Actualización independiente, con última versión válida y primera detección por comuna."""
 import gzip, json, os, re
+from collections import Counter
 from hashlib import sha256
 from pathlib import Path
 from datetime import datetime
@@ -18,11 +19,13 @@ def key(c):
     return (c['date'], c['number'], c.get('address',''), c.get('unit',''))
 
 def mark_seen(data,previous):
-    # En Santiago una referencia posterior puede completar una dirección vacía.
-    identify = (lambda c: (c['date'], c['number'])) if 'years' in data else key
-    known={identify(c):c.get('detected',previous['checked']) for c in previous.get('cases',[])}
+    # Corregir un número de calle no debe marcar el decreto como recién detectado.
+    known={key(c):c.get('detected',previous['checked']) for c in previous.get('cases',[])}
+    counts=Counter(key(c)[:2] for c in previous.get('cases',[]))
+    current=Counter(key(c)[:2] for c in data['cases'])
+    unique={k[:2]:day for k,day in known.items() if counts[k[:2]]==current[k[:2]]==1}
     for case in data['cases']:
-        case['detected']=known.get(identify(case),data['checked'])
+        case['detected']=known.get(key(case),unique.get(key(case)[:2],data['checked']))
 
 def validate(city,data,previous):
     if city == 'Santiago':
@@ -65,6 +68,7 @@ def build(today,local=None,remember=True):
         path=ROOT/'docs'/file
         cache=STATE/(file+'.json')
         old=previous_data(path,variable,cache if remember else None)
+        index=None
         try:
             with gzip.open(ROOT/'scripts'/streets,'rt',encoding='utf8') as f:index=json.load(f)
             if city=='Providencia':
@@ -83,6 +87,7 @@ def build(today,local=None,remember=True):
                     if url==lc.INDEX:return (local/'lc/index.html').read_bytes()
                     return (local/'lc'/url.rsplit('/',1)[1]).read_bytes()
                 data=lc.fetch(today,index,old,get)
+            decretos.restore(city,data,old,index)
             validate(city,data,old)
             mark_seen(data,old)
             updated+=1
@@ -93,11 +98,21 @@ def build(today,local=None,remember=True):
             if city == 'Santiago':
                 print('MU308:', str(exc).splitlines()[0][:180])
                 stgo.trim(data, today)
-        if city == 'Santiago' and not local:
-            decretos.check_documents(data['cases'])
+            if index is not None:
+                decretos.restore(city,data,old,index)
+        if index is not None and not local:
+            # Una lectura de PDF nunca debe impedir la publicación de las tablas.
+            enriched=dict(data,cases=[dict(c) for c in data['cases']])
+            try:
+                decretos.scan(city,enriched['cases'],index,STATE/(file+'.pdf.json') if remember else None)
+                validate(city,enriched,data)
+                data=enriched
+            except (OSError,ValueError,KeyError,IndexError) as exc:
+                print(f'::warning::{city}: revisión de PDF incompleta ({type(exc).__name__}).')
+        print(city,'direcciones con respaldo PDF:',sum('addressProof' in c for c in data['cases']))
         encoded=json.dumps(data,ensure_ascii=False,separators=(',',':')).replace('<','\\u003c')
         path.write_text('window.'+variable+'='+encoded+';\n',encoding='utf8')
-        if remember and not data.get('stale'):
+        if remember:
             STATE.mkdir(exist_ok=True)
             cache.write_text(encoded,encoding='utf8')
         print(city,data['checked'],len(data['cases']),'clausuras,',len({c['address'] for c in data['cases'] if c['point']}),'direcciones ubicadas')

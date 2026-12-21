@@ -12,7 +12,8 @@ function exportSheets(rows,visible,day){
   const series=(items,get)=>[...new Set(items.map(get).filter(Boolean))].join(', ');
   const history=c=>c.history.map(h=>h.kind+' N.º '+h.number).join(', ');
   const geoColumns=[['Latitud',16,'coord'],['Longitud',16,'coord'],['Precisión',27],['A Baquedano (m)',22,'int']];
-  const accuracy={'numeración':'Numeración de OSM',interpolada:'Interpolada (aprox.)',aproximada:'Referencia cercana'};
+  const accuracy={'numeración':'Numeración de OSM',interpolada:'Interpolada (aprox.)',aproximada:'Referencia cercana',
+    municipal:'Visor de Providencia',predio:'Predio de Las Condes'};
   const geo=c=>[...c.point,accuracy[c.precision]||'Aproximada',Math.round(c.dist)];
   const sourceDate=c=>c.src.db.checked;
   const annual=groupCases(rows).filter(g=>g.xy);
@@ -22,7 +23,7 @@ function exportSheets(rows,visible,day){
   const locations={
     name:'Ubicaciones', title:'Direcciones con decretos de clausura',
     note:period+'. '+note,
-    credit:{label:'Geolocalización © OpenStreetMap y colaboradores (ODbL)',href:'https://www.openstreetmap.org/copyright'},
+    credit:{label:'© OpenStreetMap y colaboradores (ODbL) · Visores municipales de Providencia y Las Condes',href:'https://www.openstreetmap.org/copyright'},
     columns:[['Dirección',39],['Comuna',19],['Prioridad del mapa',24],['Última clausura',22,'date'],
       ['Decretos',15,'int'],['Google Maps',19],...selection,['Unidades',31],['Giros',48],['Motivos',46],
       ['Números de decreto',38],['Actos vinculados',42],...geoColumns,['Consulta',18,'date'],['Fuente',19]],
@@ -46,14 +47,16 @@ function exportSheets(rows,visible,day){
         ['Fecha del decreto',22,'date'],['Prioridad',24],['Documento',18],...selection,
         ['Antigüedad (días)',22,'int'],...(placed?[]:[['Dirección informada',34],['Unidad',26]]),
         ['Giro',48],['Motivo',46],['Actos vinculados',44],...dates,['Registro oficial',20],
-        ...(placed?[['Google Maps',19],...geoColumns]:[]),['Origen de la dirección',32]],
+        ...(placed?[['Google Maps',19],...geoColumns]:[]),['Origen de la dirección',38],['Dirección en el PDF',46],['Revisión del PDF',23]],
       rows:items.map(c=>[
         ...(placed?[c.address,c.src.city,c.unit,c.number]:[c.src.city,c.number]),
         c.date,priority(c),documentLink(c,c.src),...matches([c]),elapsed(c.date),
         ...(placed?[]:[c.address,c.unit]),c.trade,c.reason,history(c),
         c.published,c.detected||sourceDate(c),sourceDate(c),register(c,c.src),
         ...(placed?[maps(c),...geo(c)]:[]),
-        c.addressFrom?'Acto vinculado N.º '+c.addressFrom:c.address?'Decreto de clausura':''
+        addressSource(c)||(c.addressFrom?'Acto vinculado N.º '+c.addressFrom:c.address?'Registro municipal':''),
+        c.addressProof?(c.addressProof.fullAddress||c.address):'',
+        ({manual:'Manual',texto:'Texto automático',ocr:'OCR automático'})[c.addressProof?.method]||''
       ])
     };
   }

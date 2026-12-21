@@ -58,6 +58,17 @@ function pdf(c,source){
  const url=officialLink(c.url)?c.url:officialLink(c.source)?c.source:source.url;
  return '<a class="pdf" target="_blank" rel="noopener noreferrer" href="'+escapeText(url)+'">'+(url===c.url?'Decreto N.º ':'Buscar N.º ')+escapeText(c.number)+icon('out')+'</a>';
 }
+function addressSource(c){
+ const p=c.addressProof;
+ if(!p||!Number.isInteger(p.page)||p.page<1)return null;
+ const event=p.number===c.number?c:c.history.find(h=>h.number===p.number);
+ if(!event||!officialLink(event.url))return null;
+ return {label:(event===c?'Decreto':'Acto vinculado')+' N.º '+event.number+' · pág. '+p.page,
+   href:event.url.split('#')[0]+'#page='+p.page};
+}
+const precisionLabels={'numeración':'Numeración en OpenStreetMap',municipal:'Número en el visor de Providencia',
+ predio:'Referencia del predio en Las Condes',interpolada:'Posición estimada entre dos números',
+ aproximada:'Posición aproximada por un número cercano'};
 function distance(m){return !Number.isFinite(m)?'Sin ubicación':m<1000?Math.round(m/10)*10+' m':(m/1000).toFixed(1).replace('.',',')+' km'}
 const mobile=matchMedia('(max-width: 740px)');
 let groups=[],current=null,which='list',priorView=null;
@@ -65,7 +76,7 @@ const settings={period:0,near:false,state:'all',reason:''};
 function activeCases(){return sources.flatMap(src=>src.db.cases.filter(inRange).map(c=>({...c,src,
   id:src.slug+'|'+(c.address||c.date+'-'+c.number),
   dist:c.point?map.distance(c.point,baquedano):Infinity,
-  text:norm([src.city,c.address,c.unit,c.trade,c.number,c.reason,c.date,...c.history.map(h=>h.number+' '+h.kind)].join(' '))}))).sort((a,b)=>b.date.localeCompare(a.date)||Number(b.number)-Number(a.number))}
+  text:norm([src.city,c.address,c.addressProof?.fullAddress,c.unit,c.trade,c.number,c.reason,c.date,...c.history.map(h=>h.number+' '+h.kind)].join(' '))}))).sort((a,b)=>b.date.localeCompare(a.date)||Number(b.number)-Number(a.number))}
 let cases=activeCases();
 function header(){
  const relevant=sources.filter(src=>$('city').value==='all'||src.slug===$('city').value);
@@ -149,7 +160,7 @@ function render(){
    pending.className='pending';
    pending.open=!placed.length;
    const n=missing.reduce((sum,g)=>sum+g.rows.length,0);
-   pending.innerHTML='<summary>'+qty(n,'decreto sin ubicar','decretos sin ubicar')+'</summary><p>La fuente no indica una dirección que podamos ubicar con suficiente precisión. Revisa el documento municipal por número de decreto.</p>';
+   pending.innerHTML='<summary>'+qty(n,'decreto sin ubicar','decretos sin ubicar')+'</summary><p>Aún no se ha podido confirmar la ubicación de estos locales. El PDF puede incluir la dirección aunque falte en la tabla municipal.</p>';
    list.append(pending);
  }
  for(const g of groups){
@@ -172,22 +183,26 @@ function render(){
  fitGroups(groups);showPins(groups,current,settings.near);mode(which)
 }
 function eventCard(c){
- const origin=c.addressFrom?'<dt>Dirección</dt><dd>Según acto vinculado N.º '+escapeText(c.addressFrom)+'</dd>':'';
+ const evidence=addressSource(c);
+ const origin=evidence?'<dt>Dirección</dt><dd>'+(c.addressProof.fullAddress?escapeText(c.addressProof.fullAddress)+'<br>':'')+
+   (c.addressProof.method==='manual'?'Revisada en el PDF':'Lectura automática del PDF')+'<br><a class="pdf" target="_blank" rel="noopener noreferrer" href="'+escapeText(evidence.href)+'">'+escapeText(evidence.label)+icon('out')+'</a></dd>':
+   c.addressFrom?'<dt>Dirección</dt><dd>Según acto vinculado N.º '+escapeText(c.addressFrom)+'</dd>':'';
+ const doc=evidence&&c.number===c.addressProof.number?'':'<dt>Documento</dt><dd>'+pdf(c,c.src)+'</dd>';
  const table=c.src.slug==='santiago'&&c.source?.startsWith('https://www.portaltransparencia.cl/PortalPdT/')?
    '<dt>Registro</dt><dd><a class="pdf" target="_blank" rel="noopener noreferrer" href="'+escapeText(c.source)+'">Tabla municipal '+c.date.slice(0,4)+icon('out')+'</a></dd>':'';
  let last=c.history.length?'<div class="history"><strong>Actos vinculados</strong>'+c.history.map(h=>'<p>'+escapeText(h.kind)+time(h.date)+pdf(h,c.src)+'</p>').join('')+'</div>':'';
  return '<article class="case"><div class="between" style="display:flex;align-items:center">'+tag(c)+time(c.date)+'</div>'+
  '<h3>'+escapeText(c.trade||(c.src.slug==='santiago'?'Clausura · N.º '+c.number:'Giro no indicado'))+'</h3><dl>'+(c.unit?'<dt>Unidad</dt><dd>'+escapeText(c.unit)+'</dd>':'')+
- '<dt>Motivo</dt><dd>'+escapeText(c.reason)+'</dd><dt>Decreto</dt><dd>'+fmt(c.date)+' · '+ageText(c)+'</dd>'+
+ origin+'<dt>Motivo</dt><dd>'+escapeText(c.reason)+'</dd><dt>Decreto</dt><dd>'+fmt(c.date)+' · '+ageText(c)+'</dd>'+
  '<dt>Publicación</dt><dd>'+(c.published?fmt(c.published):'Sin fecha informada')+'</dd>'+
- '<dt>Detección</dt><dd>'+fmt(c.detected||c.src.db.checked)+'</dd><dt>Documento</dt><dd>'+pdf(c,c.src)+'</dd>'+table+origin+'</dl>'+last+'</article>';
+ '<dt>Detección</dt><dd>'+fmt(c.detected||c.src.db.checked)+'</dd>'+doc+table+'</dl>'+last+'</article>';
 }
 function openDetail(id,fromMap){
  const g=groups.find(v=>v.id===id);if(!g)return;
  if(!current)priorView=[map.getCenter(),map.getZoom()];
  current=id;
  const c=g.latest,all=cases.filter(r=>r.id===id);
- const where=!g.xy?'Sin ubicación cartográfica':(c.precision==='numeración'?'Numeración en OpenStreetMap':'Ubicación aproximada')+' · '+distance(g.dist)+' del metro Baquedano';
+ const where=!g.xy?'Sin ubicación cartográfica':(precisionLabels[c.precision]||'Ubicación aproximada')+' · '+distance(g.dist)+' del metro Baquedano';
  const maps=mapsLink(g.addr,c.src.city);
  const box=$('detail');box.hidden=false;
  $('list').inert=true;document.querySelector('.tools').inert=true;
@@ -203,6 +218,7 @@ function openDetail(id,fromMap){
 }
 function closeDetail(keepMap){
  const group=groups.find(g=>g.id===current);
+ if(location.hash.includes('/'))changeCity($('city').value);
  current=null;$('detail').hidden=true;$('list').inert=false;document.querySelector('.tools').inert=false;
  if(priorView)map.setView(...priorView,{animate:false});priorView=null;
  showPins(groups,current,settings.near);
@@ -234,11 +250,12 @@ $('source').onclick=()=>modal('Fuentes oficiales',sourceList()+'<p>Se muestran l
 $('info').onclick=()=>{
  const other=sources.flatMap(src=>src.db.other.filter(inRange).map(e=>({...e,src})));
  modal('Sobre el registro',sourceList()+
- '<p><b>Último año</b><br>Desde el '+fmt(yearStart(lastDay))+' hasta el '+fmt(lastDay)+'. Santiago usa los decretos de Segunda Sección (MU308). Solo las órdenes con ubicación comprobable en la tabla o un acto vinculado tienen pin. Puedes consultar las demás en «Decretos sin ubicar». La comuna no siempre indica el motivo o el giro.</p>'+
+ '<p><b>Último año</b><br>Desde el '+fmt(yearStart(lastDay))+' hasta el '+fmt(lastDay)+'. Santiago usa los decretos de Segunda Sección (MU308). Se revisan las tablas, los actos vinculados y los PDF disponibles. Cuando falta una ubicación comprobable, la orden sigue en «Decretos sin ubicar».</p>'+
  '<p><b>Tres fechas distintas</b><br>El decreto ordena la medida. La publicación es la fecha informada por el municipio. La detección indica cuándo la encontró Radar Urbano por primera vez en su historial. Puedes ordenar por cualquiera de estas fechas. Los filtros de 7 y 30 días siempre usan el decreto.</p>'+
  '<p><b>Prioridad por fecha del decreto</b><br>Rojo para hoy y los seis días anteriores, naranja para los 23 anteriores y verde para los más antiguos. El gris indica un alzamiento total o una suspensión vinculada. La antigüedad se calcula en hora de Chile. No indica gravedad ni confirma el cierre actual.</p>'+
  '<p><b>Cómo leer el mapa</b><br>Los círculos agrupan direcciones cercanas. Tócalos para acercarte. El número de cada pin indica cuántas clausuras coinciden en esa dirección. El color prioriza la más reciente sin alzamiento total vinculado. Los alzamientos temporales y parciales se distinguen en la ficha. El filtro de Baquedano usa distancia en línea recta desde el metro.</p>'+
- '<p><b>Precisión</b><br>Se localizaron '+cases.filter(c=>c.point).length+' decretos, '+cases.filter(c=>c.point&&c.precision!=='numeración').length+' de ellos por aproximación. Las direcciones sin coordenadas permanecen en la lista. Los trazos finos unen pines cercanos con su posición. Los giros y motivos son resúmenes. Consulta los PDF para ver el texto íntegro.</p>'+
+ '<p><b>Dirección y posición del pin</b><br>Hay '+cases.filter(c=>c.point).length+' decretos en el mapa. En '+cases.filter(c=>c.point&&["interpolada","aproximada"].includes(c.precision)).length+' casos el pin se estima con números vecinos. La ficha enlaza la página del PDF cuando se pudo comprobar la dirección. Una dirección correcta puede tener una posición estimada.</p>'+
+ '<p>También se usan el <a href="https://dac.providencia.cl/Mapa/?key=V87v8IgAfJk%3D" target="_blank" rel="noopener">visor de Providencia</a> y el <a href="https://arcgismlc.lascondes.cl/visorterritorial/" target="_blank" rel="noopener">visor predial de Las Condes</a>. El punto del predio puede estar lejos del acceso al local.</p>'+
  '<p>Mapa e índice de direcciones © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap y colaboradores</a> (ODbL), extracto de <a href="https://download.bbbike.org/osm/bbbike/Santiago/" target="_blank" rel="noopener">BBBike</a>. Proyecto independiente.</p>'+
  '<details><summary>Otros actos sin vincular ('+other.length+')</summary><p>Incluyen referencias a años anteriores y documentos sin un vínculo inequívoco. No se presentan como nuevas clausuras.</p>'+other.map(e=>'<div class="other">'+e.src.city+' · '+escapeText(e.kind)+' · '+time(e.date)+'<br>'+pdf(e,e.src)+'</div>').join('')+'</details>')
 };
@@ -252,7 +269,18 @@ $('fit').onclick=()=>{if(current)closeDetail(true);fitGroups(groups)};
 $('plus').onclick=()=>map.zoomIn();$('minus').onclick=()=>map.zoomOut();
 $('clearMap').onclick=()=>{if(groups.length){mode('list');$('list').querySelector('.pending').open=true}else reset(true)};
 $('city').onchange=()=>{changeCity($('city').value);render()};
-window.addEventListener('hashchange',()=>{changeCity(location.hash.slice(1));render()});
+function openRoute(){
+ const hash=location.hash.slice(1),[city,year,number]=hash.split('/');
+ changeCity(city);
+ if(!year||!number){render();return}
+ reset(true);
+ const c=cases.find(c=>c.src.slug===city&&c.date.slice(0,4)===year&&c.number===number);
+ if(c){
+   openDetail(c.id,false);
+   if(/^https?:$/.test(location.protocol))history.replaceState(null,'',location.pathname+location.search+'#'+city+'/'+year+'/'+number);
+ }
+}
+window.addEventListener('hashchange',openRoute);
 $('query').oninput=render;$('sort').onchange=render;
 document.querySelectorAll('[data-days]').forEach(b=>b.onclick=()=>{settings.period=+b.dataset.days;render()});
 $('near').onclick=()=>{settings.near=!settings.near;render()};
@@ -269,4 +297,4 @@ function renew(){
 }
 document.addEventListener('visibilitychange',renew);
 setInterval(renew,60000);
-changeCity(location.hash.slice(1));render();
+openRoute();

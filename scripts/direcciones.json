@@ -1,0 +1,291 @@
+{
+  "Providencia": {
+    "2079": {
+      "date": "2026-12-17",
+      "address": "Pío Nono 93",
+      "unit": "Depto. 4-A",
+      "page": 1,
+      "point": [
+        -33.433591,
+        -70.635664
+      ],
+      "streetCode": 36
+    },
+    "2076": {
+      "date": "2026-12-16",
+      "address": "Pío Nono 93",
+      "unit": "Depto. 4-A",
+      "page": 1,
+      "point": [
+        -33.433591,
+        -70.635664
+      ],
+      "streetCode": 36
+    },
+    "1950": {
+      "date": "2026-11-25",
+      "address": "Las Bellotas 199",
+      "unit": "Oficina 94",
+      "page": 1,
+      "point": [
+        -33.422345,
+        -70.608358
+      ],
+      "streetCode": 299
+    },
+    "1949": {
+      "date": "2026-11-25",
+      "address": "Las Bellotas 199",
+      "unit": "Oficina 95",
+      "page": 1,
+      "point": [
+        -33.422345,
+        -70.608358
+      ],
+      "streetCode": 299
+    },
+    "1460": {
+      "date": "2026-08-28",
+      "address": "Av. Providencia 153",
+      "unit": "",
+      "page": 1,
+      "point": [
+        -33.436494,
+        -70.631623
+      ],
+      "streetCode": 1
+    },
+    "1360": {
+      "date": "2026-08-11",
+      "address": "Crédito 596",
+      "unit": "",
+      "page": 1,
+      "point": [
+        -33.447548,
+        -70.626435
+      ],
+      "streetCode": 226
+    },
+    "1350": {
+      "date": "2026-08-11",
+      "address": "Marga Marga 0331",
+      "unit": "",
+      "page": 1,
+      "point": [
+        -33.447631,
+        -70.626492
+      ],
+      "streetCode": 331
+    },
+    "1118": {
+      "date": "2026-07-08",
+      "address": "Rancagua 0133",
+      "unit": "",
+      "page": 1,
+      "point": [
+        -33.441128,
+        -70.630808
+      ],
+      "streetCode": 8
+    },
+    "1111": {
+      "date": "2026-07-08",
+      "address": "Normandía 1970",
+      "unit": "",
+      "page": 1,
+      "point": [
+        -33.4427,
+        -70.607396
+      ],
+      "streetCode": 344
+    },
+    "1059": {
+      "date": "2026-07-06",
+      "address": "Nueva Los Leones 0252",
+      "unit": "Oficina 102",
+      "page": 1,
+      "point": [
+        -33.418467,
+        -70.608301
+      ],
+      "streetCode": 418
+    },
+    "803": {
+      "date": "2026-05-20",
+      "address": "General Flores 49",
+      "unit": "",
+      "page": 1,
+      "point": [
+        -33.427518,
+        -70.618722
+      ],
+      "streetCode": 58
+    },
+    "641": {
+      "date": "2026-04-23",
+      "address": "Nueva Los Leones 0199",
+      "unit": "Oficina 21",
+      "page": 1,
+      "point": [
+        -33.418599,
+        -70.607592
+      ],
+      "streetCode": 418
+    },
+    "572": {
+      "date": "2026-04-17",
+      "address": "Luis Thayer Ojeda 073",
+      "unit": "Oficina 504",
+      "page": 1,
+      "point": [
+        -33.418084,
+        -70.60321
+      ],
+      "streetCode": 20
+    },
+    "494": {
+      "date": "2026-04-02",
+      "address": "Dr. Manuel Barros Borgoño 110",
+      "unit": "Oficina 303",
+      "page": 1,
+      "point": [
+        -33.429687,
+        -70.618639
+      ],
+      "streetCode": 65
+    },
+    "492": {
+      "date": "2026-04-02",
+      "address": "Dr. Manuel Barros Borgoño 110",
+      "unit": "Oficina 608",
+      "page": 1,
+      "point": [
+        -33.429687,
+        -70.618639
+      ],
+      "streetCode": 65
+    },
+    "441": {
+      "date": "2026-03-26",
+      "address": "Crédito 517",
+      "unit": "",
+      "page": 1,
+      "point": [
+        -33.447066,
+        -70.626635
+      ],
+      "streetCode": 226
+    },
+    "319": {
+      "date": "2026-03-06",
+      "address": "Av. Holanda 222",
+      "unit": "",
+      "page": 1,
+      "previous": "Holanda 22",
+      "point": [
+        -33.42109,
+        -70.603377
+      ],
+      "streetCode": 26
+    },
+    "278": {
+      "date": "2026-02-25",
+      "address": "Av. Eliodoro Yáñez 1352",
+      "unit": "",
+      "page": 1,
+      "sourceNumber": "1033",
+      "point": [
+        -33.432997,
+        -70.61698
+      ],
+      "streetCode": 6
+    },
+    "226": {
+      "date": "2026-02-16",
+      "address": "Luis Thayer Ojeda 0180",
+      "unit": "Oficina 208",
+      "page": 1,
+      "point": [
+        -33.417819,
+        -70.604683
+      ],
+      "streetCode": 20
+    },
+    "32": {
+      "date": "2026-01-15",
+      "address": "Caupolicán 1058",
+      "unit": "",
+      "page": 1,
+      "point": [
+        -33.446575,
+        -70.617304
+      ],
+      "streetCode": 54
+    }
+  },
+  "Las Condes": {
+    "3928": {
+      "date": "2026-11-05",
+      "address": "Av. Las Condes 12523",
+      "unit": "Local 1-B",
+      "page": 2,
+      "point": [
+        -33.372884,
+        -70.515382
+      ],
+      "propertyCode": 40202
+    },
+    "3283": {
+      "date": "2026-09-16",
+      "address": "Río Guadiana 9113",
+      "unit": "",
+      "page": 2,
+      "point": [
+        -33.412592,
+        -70.537768
+      ],
+      "propertyCode": 6932
+    },
+    "2673": {
+      "date": "2026-08-11",
+      "address": "Vital Apoquindo 1520",
+      "unit": "",
+      "page": 2
+    },
+    "1513": {
+      "date": "2026-05-05",
+      "address": "Av. Francisco Bilbao 8720",
+      "unit": "",
+      "page": 2,
+      "point": [
+        -33.428409,
+        -70.543054
+      ],
+      "propertyCode": 6603
+    },
+    "1512": {
+      "date": "2026-05-05",
+      "address": "Av. Apoquindo 7935",
+      "unit": "Oficina 817, torre B",
+      "page": 2,
+      "previous": "Av. Apoquindo 7835",
+      "point": [
+        -33.408687,
+        -70.548775
+      ],
+      "propertyCode": 39175
+    }
+  },
+  "Santiago": {
+    "9678": {
+      "date": "2026-10-28",
+      "address": "Alameda 2340",
+      "unit": "",
+      "page": 2,
+      "previous": "",
+      "trade": "Servicios tecnológicos",
+      "reason": "Funcionamiento sin patente ni autorización municipal",
+      "fullAddress": "Alameda Libertador Bernardo O’Higgins 2340"
+    }
+  }
+}

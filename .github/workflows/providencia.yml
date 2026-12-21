@@ -25,6 +25,14 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
+      - name: Preparar lectura de PDF y reconocimiento de texto en español
+        timeout-minutes: 2
+        continue-on-error: true
+        run: |
+          sudo apt-get -qq update
+          sudo apt-get -y -qq install --no-install-recommends poppler-utils tesseract-ocr tesseract-ocr-spa
+        env:
+          DEBIAN_FRONTEND: noninteractive
       - name: Pruebas del lector
         run: python -m unittest discover -s tests -v
       - name: Recuperar fechas de detección y última consulta válida por comuna
@@ -35,6 +43,8 @@ jobs:
           restore-keys: |
             radar-v2-
       - name: Actualizar Providencia, Las Condes y Santiago
+        env:
+          OMP_THREAD_LIMIT: '1'
         run: python -m scripts.refresh
       - name: Revisar JavaScript
         run: |
