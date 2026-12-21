@@ -9,7 +9,7 @@ from pathlib import Path
 from urllib.error import HTTPError
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
-from .santiago import PDF, location
+from .santiago import PDF, STREETS as SANTIAGO_STREETS, location
 from .update import clean, fold, locate, streetkey
 
 LIMIT = 15_000_000
@@ -35,15 +35,28 @@ def apply_verified(city, cases, index):
         for field in ('trade', 'reason'):
             if field in record and case.get(field) in ('', None, 'Consultar el decreto original'):
                 case[field] = record[field]
-        if 'point' in record:
+        if 'replacedBy' in record:
+            case['replacedBy'] = record['replacedBy']
+        if 'reference' in record:
+            # La fuente solo permite señalar una esquina o un acceso.
+            case.update(point=record['point'], precision='referencia', geoReference=record['reference'])
+        elif 'point' in record:
             accuracy = 'municipal' if 'streetCode' in record else 'predio'
             case.update(point=record['point'], precision=accuracy)
         else:
-            street, num = record['address'].rsplit(' ', 1)
-            if city == 'Santiago':
-                case.update(location(f'{street} N°{num}', index) or {})
-            else:
-                case['point'], case['precision'] = locate(index, streetkey(street), num)
+            # El primer número sirve para posicionar los rangos. No perder sufijos ni unidades.
+            match = re.fullmatch(r'(.+) (\d+)([- A-Z0-9]*)', record['address'])
+            if not match:
+                case.update(point=None, precision='pendiente')
+                continue
+            street, num, suffix = match.groups()
+            key = record.get('streetKey', streetkey(street))
+            if city == 'Santiago' and key in SANTIAGO_STREETS:
+                key = SANTIAGO_STREETS[key][0]
+            point, precision = locate(index, key, num)
+            if suffix and precision == 'numeración':
+                precision = 'aproximada'
+            case.update(point=point, precision=precision)
 
 
 class DirectOnly(HTTPRedirectHandler):

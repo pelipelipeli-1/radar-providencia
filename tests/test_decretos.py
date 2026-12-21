@@ -118,3 +118,28 @@ class Decretos(TestCase):
         pdf.restore('Santiago',db,dict(cases=[known]),INDEX)
         self.assertEqual([e['address'] for e in db['cases']],['Alameda 2340',''])
 
+
+    def test_revision_santiago_se_reaplica_a_registros_sin_direccion(self):
+        import gzip
+        import json
+        from scripts.refresh import ROOT
+        with gzip.open(ROOT/'scripts/calles_stgo.json.gz') as handle:
+            index = json.load(handle)
+        cases = [dict(CASE, number=num, date=record['date'])
+                 for num, record in pdf.VERIFIED['Santiago'].items() if record['date'] <= '2026-12-20']
+        pdf.apply_verified('Santiago', cases, index)
+        by_number = {c['number']:c for c in cases}
+        self.assertGreaterEqual(len(by_number),164)
+        for c in cases:
+            self.assertTrue(c['point'],c['number'])
+            self.assertTrue(c['address'])
+            self.assertEqual(c['addressProof']['number'],c['number'])
+        self.assertEqual(by_number['174']['address'],'Santa Rosa 2253-B')
+        self.assertEqual(by_number['10627']['unit'],'Local 31')
+        self.assertEqual(by_number['10627']['address'],'Victoria 1016-1020')
+        self.assertEqual(by_number['10627']['point'],by_number['10624']['point'])
+        self.assertEqual(by_number['312']['replacedBy'],'8748')
+        self.assertEqual(by_number['8748']['address'],'Phillips 489')
+        self.assertEqual(by_number['2816']['precision'],'referencia')
+        self.assertIn('Acceso', by_number['2816']['geoReference'])
+        self.assertEqual(by_number['10052']['addressProof']['page'],3)

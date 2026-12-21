@@ -41,13 +41,14 @@ function ageText(c){
 }
 const lifted=c=>c.history.some(h=>h.kind==='Alzamiento');
 const suspended=c=>c.history.some(h=>h.kind==='Suspensión');
-const restricted=c=>lifted(c)||suspended(c);
+const restricted=c=>lifted(c)||suspended(c)||!!c.replacedBy;
 const partial=c=>c.history.some(h=>/parcial|temporal/.test(h.kind));
 function tone(c){
  const age=elapsed(c.date);
  return restricted(c)||age<0?'lift':age<7?'hot':age<30?'warm':'cold';
 }
 function priorityLabel(c){
+ if(c.replacedBy)return 'Orden reemplazada';
  const t=tone(c);
  return lifted(c)?'Con alzamiento':suspended(c)?'Con suspensión':partial(c)?'Alzamiento limitado':t==='hot'?'Prioridad alta':t==='warm'?'Reciente':elapsed(c.date)<0?'Revisar fecha':'Anterior';
 }
@@ -110,13 +111,18 @@ function groupCases(rows){
  }
  return Array.from(found.values());
 }
+const worksReason='Permisos de obra y recepción definitiva';
+function matchesReason(c){
+ if(settings.reason===worksReason)return !c.replacedBy&&/permiso de (?:obras?|edificación)|recepción definitiva/i.test(c.reason);
+ return !settings.reason||c.reason===settings.reason;
+}
 function filtered(){
  const words=norm($('query').value).split(' ').filter(Boolean);
  const selected=cases.filter(c=>{
    if($('city').value!=='all'&&c.src.slug!==$('city').value)return false;
    const age=elapsed(c.date);
-   return !(settings.period&&(age<0||age>=settings.period)||settings.near&&c.dist>2000||settings.reason&&c.reason!==settings.reason||
-     settings.state==='open'&&restricted(c)||settings.state==='suspended'&&!suspended(c)||settings.state==='lifted'&&!lifted(c)||settings.state==='partial'&&(!partial(c)||lifted(c)))&&
+   return !(settings.period&&(age<0||age>=settings.period)||settings.near&&c.dist>2000||!matchesReason(c)||
+     settings.state==='open'&&restricted(c)||settings.state==='replaced'&&!c.replacedBy||settings.state==='suspended'&&!suspended(c)||settings.state==='lifted'&&!lifted(c)||settings.state==='partial'&&(!partial(c)||lifted(c)))&&
      words.every(w=>c.text.includes(w));
  });
  const sort=$('sort').value;
@@ -135,7 +141,7 @@ function reset(keepCity=false){
  Object.assign(settings,{period:0,near:false,state:'all',reason:''});
  if(!keepCity)changeCity('all');$('query').value='';$('sort').value='new';render()
 }
-const stateNames={all:'Todos los decretos',open:'Sin alzamiento total ni suspensión vinculada',suspended:'Con suspensión',lifted:'Con alzamiento',partial:'Alzamiento temporal o parcial'};
+const stateNames={all:'Todos los decretos',open:'Sin alzamiento total, suspensión ni reemplazo',suspended:'Con suspensión',lifted:'Con alzamiento',partial:'Alzamiento temporal o parcial',replaced:'Orden reemplazada'};
 function render(){
  current=null;priorView=null;header();
  $('near').hidden=$('city').value==='las-condes';
@@ -202,7 +208,7 @@ function openDetail(id,fromMap){
  if(!current)priorView=[map.getCenter(),map.getZoom()];
  current=id;
  const c=g.latest,all=cases.filter(r=>r.id===id);
- const where=!g.xy?'Sin ubicación cartográfica':(precisionLabels[c.precision]||'Ubicación aproximada')+' · '+distance(g.dist)+' del metro Baquedano';
+ const where=!g.xy?'Sin ubicación cartográfica':escapeText(c.geoReference||precisionLabels[c.precision]||'Ubicación aproximada')+' · '+distance(g.dist)+' del metro Baquedano';
  const maps=mapsLink(g.addr,c.src.city);
  const box=$('detail');box.hidden=false;
  $('list').inert=true;document.querySelector('.tools').inert=true;
@@ -232,7 +238,7 @@ $('filters').onclick=()=>{
  const motives=[...new Set(cases.filter(c=>$('city').value==='all'||c.src.slug===$('city').value||settings.reason===c.reason).map(c=>c.reason))].sort().map(x=>[x,x]);
  modal('Filtros','<form id="form">'+($('city').value==='las-condes'?'':'<label>Zona<select id="zone">'+options([['all','Toda la zona seleccionada'],['near','A 2 km del metro Baquedano']],settings.near?'near':'all')+'</select></label>')+
  '<label>Actos posteriores<select id="state">'+options(Object.entries(stateNames),settings.state)+'</select></label>'+
- '<label>Motivo<select id="reason">'+options([['','Todos los motivos'],...motives],settings.reason)+'</select></label>'+
+ '<label>Motivo<select id="reason">'+options([['','Todos los motivos'],[worksReason,worksReason],...motives],settings.reason)+'</select></label>'+
  '<button class="btn green">Aplicar filtros</button><button class="btn" type="button" id="reset">Restablecer todo</button></form>');
  $('form').onsubmit=e=>{e.preventDefault();settings.near=$('zone')?.value==='near';settings.state=$('state').value;settings.reason=$('reason').value;$('dialog').close();render()};
  $('reset').onclick=()=>{$('dialog').close();reset()};
@@ -252,9 +258,9 @@ $('info').onclick=()=>{
  modal('Sobre el registro',sourceList()+
  '<p><b>Último año</b><br>Desde el '+fmt(yearStart(lastDay))+' hasta el '+fmt(lastDay)+'. Santiago usa los decretos de Segunda Sección (MU308). Se revisan las tablas, los actos vinculados y los PDF disponibles. Cuando falta una ubicación comprobable, la orden sigue en «Decretos sin ubicar».</p>'+
  '<p><b>Tres fechas distintas</b><br>El decreto ordena la medida. La publicación es la fecha informada por el municipio. La detección indica cuándo la encontró Radar Urbano por primera vez en su historial. Puedes ordenar por cualquiera de estas fechas. Los filtros de 7 y 30 días siempre usan el decreto.</p>'+
- '<p><b>Prioridad por fecha del decreto</b><br>Rojo para hoy y los seis días anteriores, naranja para los 23 anteriores y verde para los más antiguos. El gris indica un alzamiento total o una suspensión vinculada. La antigüedad se calcula en hora de Chile. No indica gravedad ni confirma el cierre actual.</p>'+
- '<p><b>Cómo leer el mapa</b><br>Los círculos agrupan direcciones cercanas. Tócalos para acercarte. El número de cada pin indica cuántas clausuras coinciden en esa dirección. El color prioriza la más reciente sin alzamiento total vinculado. Los alzamientos temporales y parciales se distinguen en la ficha. El filtro de Baquedano usa distancia en línea recta desde el metro.</p>'+
- '<p><b>Dirección y posición del pin</b><br>Hay '+cases.filter(c=>c.point).length+' decretos en el mapa. En '+cases.filter(c=>c.point&&["interpolada","aproximada"].includes(c.precision)).length+' casos el pin se estima con números vecinos. La ficha enlaza la página del PDF cuando se pudo comprobar la dirección. Una dirección correcta puede tener una posición estimada.</p>'+
+ '<p><b>Prioridad por fecha del decreto</b><br>Rojo para hoy y los seis días anteriores, naranja para los 23 anteriores y verde para los más antiguos. El gris indica un alzamiento total, una suspensión o un reemplazo de la orden. La antigüedad se calcula en hora de Chile. No indica gravedad ni confirma el cierre actual.</p>'+
+ '<p><b>Cómo leer el mapa</b><br>Los círculos agrupan direcciones cercanas. Tócalos para acercarte. El número de cada pin indica cuántas clausuras coinciden en esa dirección. El color prioriza la más reciente sin alzamiento total, suspensión ni reemplazo vinculados. Los alzamientos temporales y parciales se distinguen en la ficha. El filtro de Baquedano usa distancia en línea recta desde el metro.</p>'+
+ '<p><b>Dirección y posición del pin</b><br>Hay '+cases.filter(c=>c.point).length+' decretos en el mapa. En '+cases.filter(c=>c.point&&["interpolada","aproximada","referencia"].includes(c.precision)).length+' casos el pin se estima con números vecinos, cruces o accesos. La ficha enlaza la página del PDF cuando se pudo comprobar la dirección. Una dirección correcta puede tener una posición estimada.</p>'+
  '<p>También se usan el <a href="https://dac.providencia.cl/Mapa/?key=V87v8IgAfJk%3D" target="_blank" rel="noopener">visor de Providencia</a> y el <a href="https://arcgismlc.lascondes.cl/visorterritorial/" target="_blank" rel="noopener">visor predial de Las Condes</a>. El punto del predio puede estar lejos del acceso al local.</p>'+
  '<p>Mapa e índice de direcciones © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap y colaboradores</a> (ODbL), extracto de <a href="https://download.bbbike.org/osm/bbbike/Santiago/" target="_blank" rel="noopener">BBBike</a>. Proyecto independiente.</p>'+
  '<details><summary>Otros actos sin vincular ('+other.length+')</summary><p>Incluyen referencias a años anteriores y documentos sin un vínculo inequívoco. No se presentan como nuevas clausuras.</p>'+other.map(e=>'<div class="other">'+e.src.city+' · '+escapeText(e.kind)+' · '+time(e.date)+'<br>'+pdf(e,e.src)+'</div>').join('')+'</details>')
@@ -272,6 +278,10 @@ $('city').onchange=()=>{changeCity($('city').value);render()};
 function openRoute(){
  const hash=location.hash.slice(1),[city,year,number]=hash.split('/');
  changeCity(city);
+ if(year==='obras'){
+   Object.assign(settings,{period:0,near:false,state:'all',reason:worksReason});
+   $('query').value='';$('sort').value='new';render();return;
+ }
  if(!year||!number){render();return}
  reset(true);
  const c=cases.find(c=>c.src.slug===city&&c.date.slice(0,4)===year&&c.number===number);

@@ -14,7 +14,7 @@ function exportSheets(rows,visible,day){
   const geoColumns=[['Latitud',16,'coord'],['Longitud',16,'coord'],['Precisión',27],['A Baquedano (m)',22,'int']];
   const accuracy={'numeración':'Numeración de OSM',interpolada:'Interpolada (aprox.)',aproximada:'Referencia cercana',
     municipal:'Visor de Providencia',predio:'Predio de Las Condes'};
-  const geo=c=>[...c.point,accuracy[c.precision]||'Aproximada',Math.round(c.dist)];
+  const geo=c=>[...c.point,c.geoReference||accuracy[c.precision]||'Aproximada',Math.round(c.dist)];
   const sourceDate=c=>c.src.db.checked;
   const annual=groupCases(rows).filter(g=>g.xy);
   const located=rows.filter(c=>c.point), missing=rows.filter(c=>!c.point);
