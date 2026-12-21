@@ -31,7 +31,7 @@
       <div id="dataAlert" class="notice" role="status" hidden></div>
       <div class="query">
         <label class="search"><i data-i="search"></i><input type="search" id="query" placeholder="Dirección, giro o decreto" aria-label="Buscar dirección, giro, motivo o decreto"></label>
-        <button class="btn" id="filters" aria-label="Filtros por motivo, zona y estado" title="Más filtros"><i data-i="sliders"></i></button>
+        <button class="btn" id="filters" aria-label="Filtros por prioridad, motivo, zona y estado" title="Filtrar por prioridad, motivo, zona y estado"><i data-i="sliders"></i></button>
       </div>
       <div class="period" aria-label="Antigüedad del decreto">
         <button data-days="0" aria-pressed="true">Último año</button>
@@ -52,7 +52,10 @@
       <div class="float"><button id="plus" title="Acercar" aria-label="Acercar"><i data-i="plus"></i></button><button id="minus" aria-label="Alejar" title="Alejar"><i data-i="minus"></i></button></div>
       <button id="fit" class="float" title="Ver todos los resultados" aria-label="Ver todos los resultados"><i data-i="fit"></i></button>
     </div>
-    <div class="legend float"><b>Fecha del decreto</b><span><em class="hot"></em>Últimos 7 días</span><span><em class="warm"></em>8 a 30 días</span><span><em class="cold"></em>Más de 30 días</span><span><em class="lift"></em>Alza, suspensión o reemplazo</span></div>
+    <details id="legend" class="legend float">
+      <summary id="legendTitle">Prioridad comercial</summary>
+      <div id="legendRows" role="group" aria-label="Filtrar por prioridad comercial"></div>
+    </details>
     <div class="credit">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> · <a href="https://leafletjs.com/" target="_blank" rel="noopener">Leaflet</a></div>
   </section>
 </main>

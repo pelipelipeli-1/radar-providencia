@@ -44,7 +44,7 @@ const makeXlsx=(()=>{
   const relationships=items=>'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'+
     items.map(([type,target],i)=>`<Relationship Id="rId${i+1}" Type="${rel}/${type}" Target="${xml(target)}"${type==='hyperlink'?' TargetMode="External"':''}/>`).join('')+'</Relationships>';
   const formats={text:[14,28],date:[16,30],int:[17,31],coord:[18,32],link:[19,33],
-    hot:[21,21],warm:[23,23],cold:[25,25],lift:[27,27]};
+    hot:[21,21],warm:[23,23],amber:[38,38],cold:[25,25],follow:[39,39],verify:[40,40],lift:[27,27]};
   function cell(ref,s,value){
     const attrs=`r="${ref}" s="${s}"`;
     if(value==null||value==='')return `<c ${attrs}/>`;
@@ -139,7 +139,7 @@ const makeXlsx=(()=>{
   const styles=`<?xml version='1.0' encoding='UTF-8'?>
 <x:styleSheet xmlns:x="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
 <x:numFmts count="3"><x:numFmt numFmtId="200" formatCode="dd/mm/yyyy"/><x:numFmt numFmtId="201" formatCode="#,##0"/><x:numFmt numFmtId="202" formatCode="0.000000"/></x:numFmts>
-<x:fonts count="11">
+<x:fonts count="14">
 <x:font><x:sz val="11"/><x:name val="Helvetica Neue"/></x:font>
 <x:font><x:sz val="10"/><x:color rgb="FF182D2B"/><x:name val="Helvetica Neue"/></x:font>
 <x:font><x:b/><x:sz val="14"/><x:color rgb="FF103F38"/><x:name val="Helvetica Neue"/></x:font>
@@ -148,18 +148,24 @@ const makeXlsx=(()=>{
 <x:font><x:b/><x:sz val="10"/><x:color rgb="FFFFFFFF"/><x:name val="Helvetica Neue"/></x:font>
 <x:font><x:u val="single"/><x:sz val="10"/><x:color rgb="FF08635A"/><x:name val="Helvetica Neue"/></x:font>
 <x:font><x:b/><x:sz val="10"/><x:color rgb="FFA92C1A"/><x:name val="Helvetica Neue"/></x:font>
-<x:font><x:b/><x:sz val="10"/><x:color rgb="FF894F00"/><x:name val="Helvetica Neue"/></x:font>
-<x:font><x:b/><x:sz val="10"/><x:color rgb="FF12665A"/><x:name val="Helvetica Neue"/></x:font>
-<x:font><x:b/><x:sz val="10"/><x:color rgb="FF4F5B61"/><x:name val="Helvetica Neue"/></x:font></x:fonts>
-<x:fills count="8">
+<x:font><x:b/><x:sz val="10"/><x:color rgb="FF914000"/><x:name val="Helvetica Neue"/></x:font>
+<x:font><x:b/><x:sz val="10"/><x:color rgb="FF12633E"/><x:name val="Helvetica Neue"/></x:font>
+<x:font><x:b/><x:sz val="10"/><x:color rgb="FF4F5B61"/><x:name val="Helvetica Neue"/></x:font>
+<x:font><x:b/><x:sz val="10"/><x:color rgb="FF735A00"/><x:name val="Helvetica Neue"/></x:font>
+<x:font><x:b/><x:sz val="10"/><x:color rgb="FF1D519D"/><x:name val="Helvetica Neue"/></x:font>
+<x:font><x:b/><x:sz val="10"/><x:color rgb="FF364558"/><x:name val="Helvetica Neue"/></x:font></x:fonts>
+<x:fills count="11">
 <x:fill><x:patternFill patternType="none"/></x:fill>
 <x:fill><x:patternFill patternType="gray125"/></x:fill>
 <x:fill><x:patternFill patternType="solid"><x:fgColor rgb="FF104B40"/></x:patternFill></x:fill>
 <x:fill><x:patternFill patternType="solid"><x:fgColor rgb="FFFFEDE7"/></x:patternFill></x:fill>
-<x:fill><x:patternFill patternType="solid"><x:fgColor rgb="FFFFF3D9"/></x:patternFill></x:fill>
+<x:fill><x:patternFill patternType="solid"><x:fgColor rgb="FFFFF1E0"/></x:patternFill></x:fill>
 <x:fill><x:patternFill patternType="solid"><x:fgColor rgb="FFE1F1EA"/></x:patternFill></x:fill>
 <x:fill><x:patternFill patternType="solid"><x:fgColor rgb="FFE7EDF0"/></x:patternFill></x:fill>
-<x:fill><x:patternFill patternType="solid"><x:fgColor rgb="FFF1F6F4"/></x:patternFill></x:fill></x:fills>
+<x:fill><x:patternFill patternType="solid"><x:fgColor rgb="FFF1F6F4"/></x:patternFill></x:fill>
+<x:fill><x:patternFill patternType="solid"><x:fgColor rgb="FFFFF8CD"/></x:patternFill></x:fill>
+<x:fill><x:patternFill patternType="solid"><x:fgColor rgb="FFE9F2FF"/></x:patternFill></x:fill>
+<x:fill><x:patternFill patternType="solid"><x:fgColor rgb="FFFFFFFF"/></x:patternFill></x:fill></x:fills>
 <x:borders count="5">
 <x:border><x:left/><x:right/><x:top/><x:bottom/><x:diagonal/></x:border>
 <x:border><x:left/><x:right/><x:top/><x:bottom style="thin"><x:color rgb="FF7DA49A"/></x:bottom><x:diagonal/></x:border>
@@ -168,7 +174,7 @@ const makeXlsx=(()=>{
 <x:border><x:left style="thin"><x:color rgb="FFFFFFFF"/></x:left><x:right/><x:top/><x:bottom/><x:diagonal/></x:border></x:borders>
 <x:cellStyleXfs count="1">
 <x:xf numFmtId="0" fontId="0" fillId="0" borderId="0" applyAlignment="1"><x:alignment vertical="center"/></x:xf></x:cellStyleXfs>
-<x:cellXfs count="38">
+<x:cellXfs count="41">
 <x:xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><x:alignment vertical="center"/></x:xf>
 <x:xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><x:alignment vertical="center"/></x:xf>
 <x:xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><x:alignment vertical="center"/></x:xf>
@@ -206,7 +212,10 @@ const makeXlsx=(()=>{
 <x:xf numFmtId="0" fontId="7" fillId="7" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><x:alignment horizontal="left" vertical="center" wrapText="1"/></x:xf>
 <x:xf numFmtId="0" fontId="8" fillId="7" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><x:alignment horizontal="left" vertical="center" wrapText="1"/></x:xf>
 <x:xf numFmtId="0" fontId="9" fillId="7" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><x:alignment horizontal="left" vertical="center" wrapText="1"/></x:xf>
-<x:xf numFmtId="0" fontId="10" fillId="7" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><x:alignment horizontal="left" vertical="center" wrapText="1"/></x:xf></x:cellXfs><x:cellStyles count="1"><x:cellStyle name="Normal" xfId="0"/></x:cellStyles></x:styleSheet>`;
+<x:xf numFmtId="0" fontId="10" fillId="7" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><x:alignment horizontal="left" vertical="center" wrapText="1"/></x:xf>
+<x:xf numFmtId="0" fontId="11" fillId="8" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><x:alignment horizontal="left" vertical="center" wrapText="1"/></x:xf>
+<x:xf numFmtId="0" fontId="12" fillId="9" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><x:alignment horizontal="left" vertical="center" wrapText="1"/></x:xf>
+<x:xf numFmtId="0" fontId="13" fillId="10" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><x:alignment horizontal="left" vertical="center" wrapText="1"/></x:xf></x:cellXfs><x:cellStyles count="1"><x:cellStyle name="Normal" xfId="0"/></x:cellStyles></x:styleSheet>`;
   const theme=`<?xml version="1.0" encoding="utf-8"?><a:theme name="Radar urbano" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">
 <a:themeElements><a:clrScheme name="Radar urbano"><a:dk1><a:sysClr val="windowText" lastClr="000000" /></a:dk1><a:lt1><a:sysClr val="window" lastClr="FFFFFF" /></a:lt1><a:dk2><a:srgbClr val="0E2841" /></a:dk2><a:lt2><a:srgbClr val="E8E8E8" /></a:lt2><a:accent1><a:srgbClr val="156082" /></a:accent1><a:accent2><a:srgbClr val="E97132" /></a:accent2><a:accent3><a:srgbClr val="196B24" /></a:accent3><a:accent4><a:srgbClr val="0F9ED5" /></a:accent4><a:accent5><a:srgbClr val="A02B93" /></a:accent5><a:accent6><a:srgbClr val="4EA72E" /></a:accent6><a:hlink><a:srgbClr val="467886" /></a:hlink><a:folHlink><a:srgbClr val="96607D" /></a:folHlink></a:clrScheme>
 <a:fontScheme name="Office"><a:majorFont><a:latin typeface="Helvetica Neue" /><a:ea typeface="Calibri Light" /><a:cs typeface="Calibri Light" /></a:majorFont><a:minorFont><a:latin typeface="Helvetica Neue" /><a:ea typeface="Calibri" /><a:cs typeface="Calibri" /></a:minorFont></a:fontScheme>

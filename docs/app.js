@@ -43,16 +43,33 @@ const lifted=c=>c.history.some(h=>h.kind==='Alzamiento');
 const suspended=c=>c.history.some(h=>h.kind==='Suspensión');
 const restricted=c=>lifted(c)||suspended(c)||!!c.replacedBy;
 const partial=c=>c.history.some(h=>/parcial|temporal/.test(h.kind));
-function tone(c){
+// Orden de mayor a menor prioridad. El día del decreto es el día cero.
+const priorities=[
+ {tone:'hot',label:'Muy alta',max:15},
+ {tone:'warm',label:'Alta',max:30},
+ {tone:'amber',label:'Media-alta',max:60},
+ {tone:'cold',label:'Media',max:90},
+ {tone:'follow',label:'Seguimiento',max:180},
+ {tone:'verify',label:'Verificar situación',max:Infinity}
+].map((p,i,all)=>{
+ const min=i?all[i-1].max+1:0;
+ const range=Number.isFinite(p.max)?min+'–'+p.max+' días':'Más de '+(min-1)+' días';
+ return {...p,range,description:p.label+' · '+range};
+});
+function priorityFor(c){
+ if(c.replacedBy)return {tone:'lift',label:'Orden reemplazada'};
+ if(lifted(c))return {tone:'lift',label:'Con alzamiento'};
+ if(suspended(c))return {tone:'lift',label:'Con suspensión'};
  const age=elapsed(c.date);
- return restricted(c)||age<0?'lift':age<7?'hot':age<30?'warm':'cold';
+ if(!Number.isFinite(age)||age<0)return {tone:'lift',label:'Revisar fecha'};
+ return priorities.find(p=>age<=p.max);
 }
-function priorityLabel(c){
- if(c.replacedBy)return 'Orden reemplazada';
- const t=tone(c);
- return lifted(c)?'Con alzamiento':suspended(c)?'Con suspensión':partial(c)?'Alzamiento limitado':t==='hot'?'Prioridad alta':t==='warm'?'Reciente':elapsed(c.date)<0?'Revisar fecha':'Anterior';
+const topPriority=items=>priorities.find(p=>items.some(g=>g.tone===p.tone));
+function tag(c){
+ const p=priorityFor(c);
+ const note=partial(c)&&!restricted(c)?'<span class="limited">Alzamiento limitado</span>':'';
+ return '<span class="badges"><span class="tag '+p.tone+'" title="'+(p.description||p.label)+'">'+p.label+'</span>'+note+'</span>';
 }
-const tag=c=>'<span class="tag '+tone(c)+'">'+priorityLabel(c)+'</span>';
 const officialLink=url=>/^https:\/\/(?:(?:firma|www|transparencia)\.providencia|(?:archivos|transparencia|www)\.lascondes|transparencia\.munistgo|www\.portaltransparencia)\.cl\//i.test(url);
 const mapsLink=(addr,city)=>'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(addr+', '+city+', Chile');
 function pdf(c,source){
@@ -73,7 +90,23 @@ const precisionLabels={'numeración':'Numeración en OpenStreetMap',municipal:'N
 function distance(m){return !Number.isFinite(m)?'Sin ubicación':m<1000?Math.round(m/10)*10+' m':(m/1000).toFixed(1).replace('.',',')+' km'}
 const mobile=matchMedia('(max-width: 740px)');
 let groups=[],current=null,which='list',priorView=null;
-const settings={period:0,near:false,state:'all',reason:''};
+const defaults={period:0,near:false,state:'all',reason:'',priority:''};
+const settings={...defaults};
+const priorityOptions=priorities.map(p=>[p.tone,p.description]);
+priorityOptions.push(['lift','Sin prioridad comercial']);
+$('legendRows').innerHTML=priorities.map(p=>
+ '<button type="button" class="'+p.tone+'" data-priority="'+p.tone+'"><em></em>'+p.label+'<small>'+p.range+'</small></button>'
+).join('')+'<button type="button" class="lift" data-priority="lift"><em></em>Alzamiento total, suspensión o reemplazo</button>';
+$('legend').open=!matchMedia('(max-width: 1080px), (max-height: 600px)').matches;
+function setPriority(key){
+ if(key&&key!==settings.priority)settings.period=0;
+ settings.priority=key;
+}
+document.querySelectorAll('[data-priority]').forEach(b=>b.onclick=()=>{
+ setPriority(settings.priority===b.dataset.priority?'':b.dataset.priority);
+ if(mobile.matches)$('legend').open=false;
+ render();
+});
 function activeCases(){return sources.flatMap(src=>src.db.cases.filter(inRange).map(c=>({...c,src,
   id:src.slug+'|'+(c.address||c.date+'-'+c.number),
   dist:c.point?map.distance(c.point,baquedano):Infinity,
@@ -107,7 +140,7 @@ function groupCases(rows){
    found.get(c.id).rows.push(c)
  }
  for(const g of found.values()){
-    g.latest=g.rows[0];g.priority=g.rows.find(c=>!restricted(c))||g.latest;g.tone=tone(g.priority);
+    g.latest=g.rows[0];g.priority=g.rows.find(c=>!restricted(c))||g.latest;g.tone=priorityFor(g.priority).tone;
  }
  return Array.from(found.values());
 }
@@ -120,6 +153,7 @@ function filtered(){
  const words=norm($('query').value).split(' ').filter(Boolean);
  const selected=cases.filter(c=>{
    if($('city').value!=='all'&&c.src.slug!==$('city').value)return false;
+   if(settings.priority&&priorityFor(c).tone!==settings.priority)return false;
    const age=elapsed(c.date);
    return !(settings.period&&(age<0||age>=settings.period)||settings.near&&c.dist>2000||!matchesReason(c)||
      settings.state==='open'&&restricted(c)||settings.state==='replaced'&&!c.replacedBy||settings.state==='suspended'&&!suspended(c)||settings.state==='lifted'&&!lifted(c)||settings.state==='partial'&&(!partial(c)||lifted(c)))&&
@@ -138,7 +172,7 @@ function mode(name){
  if(name==='map')map.invalidateSize({animate:false});
 }
 function reset(keepCity=false){
- Object.assign(settings,{period:0,near:false,state:'all',reason:''});
+ Object.assign(settings,defaults);
  if(!keepCity)changeCity('all');$('query').value='';$('sort').value='new';render()
 }
 const stateNames={all:'Todos los decretos',open:'Sin alzamiento total, suspensión ni reemplazo',suspended:'Con suspensión',lifted:'Con alzamiento',partial:'Alzamiento temporal o parcial',replaced:'Orden reemplazada'};
@@ -155,10 +189,13 @@ function render(){
  $('count').title='Decretos de clausura que coinciden';
  $('summary').textContent=qty(placed.length,'dirección en mapa','direcciones en mapa');
  $('near').setAttribute('aria-pressed',settings.near);
- $('filters').classList.toggle('active',!!(settings.reason||settings.near||settings.state!=='all'));
+ $('filters').classList.toggle('active',!!(settings.priority||settings.reason||settings.near||settings.state!=='all'));
+ const priorityText=priorityOptions.find(([key])=>key===settings.priority)?.[1];
+ $('legendTitle').textContent=priorityText||'Prioridad comercial';
+ document.querySelectorAll('[data-priority]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.priority===settings.priority));
  document.querySelectorAll('[data-days]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.days===settings.period));
  $('applied').replaceChildren();
- for(const [label,key,v] of [[settings.near?'Baquedano · 2 km':'','near',false],[settings.reason,'reason',''],[settings.state==='all'?'':stateNames[settings.state],'state','all']]){
+ for(const [label,key,v] of [[priorityText,'priority',''],[settings.near?'Baquedano · 2 km':'','near',false],[settings.reason,'reason',''],[settings.state==='all'?'':stateNames[settings.state],'state','all']]){
    if(!label)continue;const x=document.createElement('button');x.textContent=label+' ×';x.onclick=()=>{settings[key]=v;render()};$('applied').append(x);
  }
  const pending=document.createElement('details');
@@ -237,10 +274,11 @@ $('filters').onclick=()=>{
  const options=(entries,v)=>entries.map(([key,label])=>'<option value="'+escapeText(key)+'" '+(v===key?'selected':'')+'>'+escapeText(label)+'</option>').join('');
  const motives=[...new Set(cases.filter(c=>$('city').value==='all'||c.src.slug===$('city').value||settings.reason===c.reason).map(c=>c.reason))].sort().map(x=>[x,x]);
  modal('Filtros','<form id="form">'+($('city').value==='las-condes'?'':'<label>Zona<select id="zone">'+options([['all','Toda la zona seleccionada'],['near','A 2 km del metro Baquedano']],settings.near?'near':'all')+'</select></label>')+
+ '<label>Prioridad comercial<select id="priority">'+options([['','Todas las prioridades'],...priorityOptions],settings.priority)+'</select></label>'+
  '<label>Actos posteriores<select id="state">'+options(Object.entries(stateNames),settings.state)+'</select></label>'+
  '<label>Motivo<select id="reason">'+options([['','Todos los motivos'],[worksReason,worksReason],...motives],settings.reason)+'</select></label>'+
  '<button class="btn green">Aplicar filtros</button><button class="btn" type="button" id="reset">Restablecer todo</button></form>');
- $('form').onsubmit=e=>{e.preventDefault();settings.near=$('zone')?.value==='near';settings.state=$('state').value;settings.reason=$('reason').value;$('dialog').close();render()};
+ $('form').onsubmit=e=>{e.preventDefault();setPriority($('priority').value);settings.near=$('zone')?.value==='near';settings.state=$('state').value;settings.reason=$('reason').value;$('dialog').close();render()};
  $('reset').onclick=()=>{$('dialog').close();reset()};
 };
 function sourceList(){
@@ -258,7 +296,8 @@ $('info').onclick=()=>{
  modal('Sobre el registro',sourceList()+
  '<p><b>Último año</b><br>Desde el '+fmt(yearStart(lastDay))+' hasta el '+fmt(lastDay)+'. Santiago usa los decretos de Segunda Sección (MU308). Se revisan las tablas, los actos vinculados y los PDF disponibles. Cuando falta una ubicación comprobable, la orden sigue en «Decretos sin ubicar».</p>'+
  '<p><b>Tres fechas distintas</b><br>El decreto ordena la medida. La publicación es la fecha informada por el municipio. La detección indica cuándo la encontró Radar Urbano por primera vez en su historial. Puedes ordenar por cualquiera de estas fechas. Los filtros de 7 y 30 días siempre usan el decreto.</p>'+
- '<p><b>Prioridad por fecha del decreto</b><br>Rojo para hoy y los seis días anteriores, naranja para los 23 anteriores y verde para los más antiguos. El gris indica un alzamiento total, una suspensión o un reemplazo de la orden. La antigüedad se calcula en hora de Chile. No indica gravedad ni confirma el cierre actual.</p>'+
+ '<p><b>Prioridad comercial por fecha del decreto</b><br>'+priorities.map(p=>p.description).join('<br>')+'</p>'+
+ '<p>El día del decreto cuenta como día 0 en hora de Santiago. El gris indica alzamiento total, suspensión o reemplazo de la orden. La prioridad es una guía para el seguimiento y no confirma que el local siga cerrado. Toca una categoría en la leyenda para filtrarla y vuelve a tocarla para quitar el filtro.</p>'+
  '<p><b>Cómo leer el mapa</b><br>Los círculos agrupan direcciones cercanas. Tócalos para acercarte. El número de cada pin indica cuántas clausuras coinciden en esa dirección. El color prioriza la más reciente sin alzamiento total, suspensión ni reemplazo vinculados. Los alzamientos temporales y parciales se distinguen en la ficha. El filtro de Baquedano usa distancia en línea recta desde el metro.</p>'+
  '<p><b>Dirección y posición del pin</b><br>Hay '+cases.filter(c=>c.point).length+' decretos en el mapa. En '+cases.filter(c=>c.point&&["interpolada","aproximada","referencia"].includes(c.precision)).length+' casos el pin se estima con números vecinos, cruces o accesos. La ficha enlaza la página del PDF cuando se pudo comprobar la dirección. Una dirección correcta puede tener una posición estimada.</p>'+
  '<p>También se usan el <a href="https://dac.providencia.cl/Mapa/?key=V87v8IgAfJk%3D" target="_blank" rel="noopener">visor de Providencia</a> y el <a href="https://arcgismlc.lascondes.cl/visorterritorial/" target="_blank" rel="noopener">visor predial de Las Condes</a>. El punto del predio puede estar lejos del acceso al local.</p>'+
@@ -279,7 +318,7 @@ function openRoute(){
  const hash=location.hash.slice(1),[city,year,number]=hash.split('/');
  changeCity(city);
  if(year==='obras'){
-   Object.assign(settings,{period:0,near:false,state:'all',reason:worksReason});
+   Object.assign(settings,defaults,{reason:worksReason});
    $('query').value='';$('sort').value='new';render();return;
  }
  if(!year||!number){render();return}
@@ -292,7 +331,7 @@ function openRoute(){
 }
 window.addEventListener('hashchange',openRoute);
 $('query').oninput=render;$('sort').onchange=render;
-document.querySelectorAll('[data-days]').forEach(b=>b.onclick=()=>{settings.period=+b.dataset.days;render()});
+document.querySelectorAll('[data-days]').forEach(b=>b.onclick=()=>{setPriority('');settings.period=+b.dataset.days;render()});
 $('near').onclick=()=>{settings.near=!settings.near;render()};
 $('switch').onclick=()=>mode(which==='map'?'list':'map');
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&current&&!$('dialog').open)closeDetail(false)});

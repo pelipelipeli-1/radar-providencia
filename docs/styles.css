@@ -6,7 +6,7 @@ body{margin:0;color:var(--ink);font:14px DM,Arial,sans-serif;height:100vh;height
 button,select,input,a{font:inherit;color:inherit;-webkit-tap-highlight-color:transparent}
 button,a,select{cursor:pointer;touch-action:manipulation}
 button,input,select{border:none;background:none;padding:0}
-button,.btn,.brand,.territory,.headerRight,header,.title,.query,.search,.period,.order,.order label,.dialogTop,.between,.meta,.tag,.credit,.legend span,.pinText{display:flex;align-items:center}
+button,.btn,.brand,.territory,.headerRight,header,.title,.query,.search,.period,.order,.order label,.dialogTop,.between,.meta,.tag,.credit,.badges,.pinText{display:flex;align-items:center}
 button,.btn{justify-content:center;gap:7px;font-weight:650}
 input:focus{outline:0}
 :focus-visible,.search:focus-within{outline:3px solid #40a78f;outline-offset:1px}
@@ -61,11 +61,17 @@ input::placeholder{color:#758481}
 .row:hover,.row.over{background:#f3f8f5}
 .row:hover:after,.row.over:after{content:'';background:var(--green);position:absolute;left:0;width:3px;top:0;bottom:0}
 .hot{--color:#d84432;--tint:#ffede7;--txt:#b93221}
-.warm{--color:#df8813;--tint:#fff3d9;--txt:#905300}
-.cold{--color:#187668;--tint:#e9f4ef;--txt:#12665a}
-.lift{--color:#849294;--tint:#eff2f2;--txt:#536466}
+.warm{--color:#f18a20;--tint:#fff1e0;--txt:#914000;--pin-ink:#482100}
+.amber{--color:#f6d334;--tint:#fff8cd;--txt:#735a00;--pin-ink:#473700}
+.cold{--color:#178351;--tint:#e9f4ef;--txt:#12633e}
+.follow{--color:#2868c4;--tint:#e9f2ff;--txt:#1d519d}
+.verify{--color:#fff;--tint:#f4f6fa;--txt:#364558;--pin-ink:#364558}
+.lift{--color:#647377;--tint:#eff2f2;--txt:#485659}
+.badges{gap:4px;flex-wrap:wrap}
+.limited{font-size:11px;color:#735a00;font-weight:650}
 .tag{background:var(--tint);color:var(--txt);border-radius:6px;padding:4px 8px;gap:6px;font-size:11.5px;font-weight:720;line-height:1.4}
 .tag:before,em{content:'';background:var(--color);width:7px;height:7px;border-radius:100%;flex:none}
+.verify.tag:before,.verify em{box-shadow:0 0 0 1.5px #657489}
 time{color:var(--muted);font-size:12px;font-weight:500}
 .row strong{font-size:17px;letter-spacing:-.4px;font-weight:720;line-height:1.3;margin-top:3px}
 .row .trade{white-space:nowrap;text-overflow:ellipsis;overflow:hidden;color:#546662;font-size:13.5px}
@@ -83,20 +89,25 @@ time{color:var(--muted);font-size:12px;font-weight:500}
 .controls button{width:40px;height:40px}
 .controls button+button{border-top:1px solid var(--line)}
 .controls svg{width:20px;height:20px}
-.legend{bottom:24px;left:21px;display:grid;gap:9px;padding:14px 16px;font-size:12px;color:#394c49}
-.legend b{font-size:12px;color:var(--ink);margin-bottom:1px}
-.legend span{gap:8px}
-.legend em{width:10px;height:10px}
+.legend{bottom:27px;right:20px;max-width:calc(100% - 24px);font-size:12px;color:#394c49}
+.legend summary{padding:11px 15px;font-size:13px}
+#legendRows{display:grid;gap:1px;max-height:calc(100dvh - 215px);overflow:auto;padding:0 8px 8px}
+.legend button{justify-content:flex-start;gap:9px;padding:6px 8px;border-radius:7px;text-align:left}
+.legend em{width:10px;height:10px;flex:none}
+.legend small{margin-left:auto;color:#556661;font-weight:500;font-size:11.5px}
+.legend button.lift{margin-top:4px;border-top:1px solid var(--line);font-size:11.5px}
+.legend button:hover,.legend button[aria-pressed=true]{background:var(--tint);color:var(--txt)}
+.legend button[aria-pressed=true]{box-shadow:inset 0 0 0 1px var(--txt)}
 .credit{position:absolute;right:0;bottom:0;background:#ffffffdf;color:#35524e;font-size:11px;padding:3px 7px;gap:3px}
 .leaflet-container .point{background:transparent;border:0}
 .marker{position:absolute;width:26px;height:26px;left:5px;top:4px;background:var(--color);border-radius:50% 50% 50% 3px;transform:rotate(-45deg);border:2.5px solid #fff;box-shadow:-2px 2px 5px #15393644;display:grid;place-items:center}
-.marker span{transform:rotate(45deg);color:#fff;font-size:12px;font-weight:800;line-height:1}
-.marker span:empty{width:7px;height:7px;background:#fff;border-radius:50%}
+.marker span{transform:rotate(45deg);color:var(--pin-ink,#fff);font-size:12px;font-weight:800;line-height:1}
+.marker span:empty{width:7px;height:7px;background:currentColor;border-radius:50%}
 .marker.hot,.marker.warm,.marker.chosen{width:32px;height:32px;left:2px;top:-2px}
-.marker.hot,.marker.chosen{box-shadow:0 0 0 7px #d8443225,-2px 2px 7px #16342e4a}
+.marker.hot,.marker.chosen{box-shadow:0 0 0 7px color-mix(in srgb,var(--color) 16%,transparent),-2px 2px 7px #16342e4a}
 .marker.chosen,.point:hover .marker,.point.over .marker{outline:3px solid #0a423a;outline-offset:1px}
 .pinText{position:absolute;top:-34px;left:50%;transform:translateX(-50%);color:#fff;font-weight:700;font-size:12px;white-space:nowrap;border-radius:7px;background:var(--txt);padding:4px 9px;box-shadow:var(--shadow)}
-.leaflet-tooltip.popup{border:0;border-radius:8px;font:13px DM,Arial,sans-serif;padding:8px 12px;box-shadow:var(--shadow);color:var(--ink)}
+.leaflet-tooltip.popup{border:0;border-radius:8px;font:13px DM,Arial,sans-serif;padding:8px 12px;box-shadow:var(--shadow);color:var(--ink);white-space:normal;width:max-content;max-width:min(310px,80vw)}
 #detail{position:absolute;inset:0;z-index:4;background:white}
 .detailHead{position:sticky;top:0;background:#fff;z-index:1;border-bottom:1px solid var(--line);padding:14px 22px}
 .back{font-size:13px;color:var(--green);border-radius:8px;padding:7px 5px;margin-left:-5px}
@@ -145,23 +156,19 @@ summary{cursor:pointer;font-weight:650;color:var(--green)}
  .mobile{display:flex;position:fixed;bottom:max(24px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);z-index:6;background:#103f38;color:#fff;border-radius:28px;box-shadow:0 4px 15px #143e3544;padding:13px 21px;white-space:nowrap}
  #list,#detail{padding-bottom:82px}
  #near{top:14px;left:12px}.controls{right:12px;top:14px}
- .legend{bottom:80px;left:12px;font-size:11px;padding:9px 11px;gap:5px}
- .legend b{display:none}
- .legend em{width:8px;height:8px}
+ .legend{bottom:81px;right:12px}
+ .legend button{min-height:39px}
 }
-@media(max-height:560px){.legend{display:none}.tools{padding-top:9px}.title{display:none}.order{height:36px}}
+@media(max-height:560px){.tools{padding-top:9px}.title{display:none}.order{height:36px}}
 
 .territory{display:flex;color:var(--green);border:1px solid #ceddd6;background:#f4f8f6;padding:0 11px;border-radius:10px;gap:6px}
 #city{height:38px;min-width:145px;font-weight:670;line-height:1.3}
 .stamp{font-size:12px;color:var(--muted)}
 #clearMap{top:50%;left:50%;transform:translate(-50%,-50%);min-width:205px;padding:12px}
 #dataAlert{max-height:74px;overflow:auto}
-.clusterBubble{background:var(--color);color:white;border:2px solid white;box-shadow:0 0 0 5px color-mix(in srgb,var(--color) 24%,transparent),0 2px 5px #15393644;border-radius:50%;height:32px;width:32px;display:grid;place-items:center;font-size:13px;font-weight:750}
+.clusterBubble{background:var(--color);color:var(--pin-ink,white);border:2px solid white;box-shadow:0 0 0 5px color-mix(in srgb,var(--color) 24%,transparent),0 2px 5px #15393644;border-radius:50%;height:32px;width:32px;display:grid;place-items:center;font-size:13px;font-weight:750}
+.marker.verify,.clusterBubble.verify{border-color:#53657b}
 .point.over .clusterBubble,.point:hover .clusterBubble{outline:3px solid #164d44}
-@media(min-width:1100px){
- .legend{grid-template-columns:auto auto auto auto;gap:18px;bottom:26px;left:50%;transform:translateX(-50%);white-space:nowrap}
- .legend b{display:none}
-}
 @media(max-width:1080px){
  #source{display:none}
  .territory{margin-left:auto}
@@ -181,13 +188,11 @@ summary{cursor:pointer;font-weight:650;color:var(--green)}
  .territory i{display:none}
  #city{min-width:0;width:119px;font-size:12px;height:34px}
  header{gap:6px}
- .legend{display:grid;grid-template-columns:auto auto;gap:5px 12px;bottom:81px;left:50%;transform:translateX(-50%);white-space:nowrap}
 }
 @media(max-width:350px){
  .brand{font-size:15px}.brand svg{width:24px;height:24px}header{padding:0 6px;gap:3px}
  #city{width:111px;font-size:11px}
 }
-@media(max-height:560px){.legend{display:none}}
 
 .pending{background:#f7f9f8;border-bottom:1px solid var(--line)}
 .pending summary{padding:11px 23px;font-size:13px}

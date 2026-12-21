@@ -5,7 +5,6 @@ function exportSheets(rows,visible,day){
   const mark=selected.size!==rows.length;
   const selection=mark?[['En selección',18]]:[];
   const matches=items=>mark?[items.some(r=>selected.has(r))?'Sí':'No']:[];
-  const priority=c=>({label:priorityLabel(c),tone:tone(c)});
   const maps=c=>({label:'Abrir mapa',href:mapsLink(c.address,c.src.city)});
   const register=(event,src)=>({label:'Ver registro',href:officialLink(event.source)?event.source:src.url});
   const documentLink=(event,src)=>officialLink(event.url)?{label:'Ver decreto',href:event.url}:register(event,src);
@@ -29,7 +28,7 @@ function exportSheets(rows,visible,day){
       ['Números de decreto',38],['Actos vinculados',42],...geoColumns,['Consulta',18,'date'],['Fuente',19]],
     rows:annual.map(g=>{
       const c=g.latest;
-      return [g.addr,c.src.city,priority(g.priority),c.date,g.rows.length,maps(c),...matches(g.rows),
+      return [g.addr,c.src.city,priorityFor(g.priority),c.date,g.rows.length,maps(c),...matches(g.rows),
         series(g.rows,r=>r.unit),series(g.rows,r=>r.trade),series(g.rows,r=>r.reason),
         series(g.rows,r=>r.number),series(g.rows.flatMap(r=>r.history),h=>h.kind+' N.º '+h.number),
         ...geo(c),sourceDate(c),register(c,c.src)];
@@ -50,7 +49,7 @@ function exportSheets(rows,visible,day){
         ...(placed?[['Google Maps',19],...geoColumns]:[]),['Origen de la dirección',38],['Dirección en el PDF',46],['Revisión del PDF',23]],
       rows:items.map(c=>[
         ...(placed?[c.address,c.src.city,c.unit,c.number]:[c.src.city,c.number]),
-        c.date,priority(c),documentLink(c,c.src),...matches([c]),elapsed(c.date),
+        c.date,priorityFor(c),documentLink(c,c.src),...matches([c]),elapsed(c.date),
         ...(placed?[]:[c.address,c.unit]),c.trade,c.reason,history(c),
         c.published,c.detected||sourceDate(c),sourceDate(c),register(c,c.src),
         ...(placed?[maps(c),...geo(c)]:[]),

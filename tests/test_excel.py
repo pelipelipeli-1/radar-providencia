@@ -66,7 +66,66 @@ class Excel(unittest.TestCase):
         self.assertEqual({r["Decreto N.º"] for r in self.rows(2)}, {"17","18","4"})
         self.assertEqual([r["Decreto N.º"] for r in self.rows(3)], ["8"])
         self.assertEqual([(r["Clausura N.º"],r["Acto N.º"]) for r in self.rows(4)], [("18","27")])
-        self.assertEqual(places[0]["Prioridad del mapa"], "Prioridad alta")
+        self.assertEqual(places[0]["Prioridad del mapa"], "Muy alta")
+        self.assertEqual(self.rows(3)[0]["Prioridad"], "Verificar situación")
+
+    def test_prioridad_por_dia_filtro_y_excel(self):
+        scripts = [(DOCS / f"{name}.js").read_text(encoding="utf8") for name in ("xlsx", "excel", "app")]
+        checks = r"""
+const assert=require('node:assert/strict');
+const expected=[
+  [0,15,'hot','Muy alta'],[16,30,'warm','Alta'],[31,60,'amber','Media-alta'],
+  [61,90,'cold','Media'],[91,180,'follow','Seguimiento'],[181,365,'verify','Verificar situación']
+];
+const dated=n=>({...base,number:String(n),address:'Calle '+n,
+  date:new Date(Date.parse(lastDay)-n*86400000).toISOString().slice(0,10)});
+window.SANTIAGO.cases=expected.flatMap(([lo,hi])=>[dated(lo),dated(hi)]);
+cases=activeCases().filter(c=>c.src.slug==='santiago');
+for(const [lo,hi,tone,label] of expected){
+  for(let n=lo;n<=hi;n++){
+    const p=priorityFor(dated(n));
+    assert.equal(p.label,label);
+    assert.equal(p.tone,tone);
+  }
+  settings.period=7;
+  setPriority(tone);
+  assert.equal(settings.period,0);
+  assert.deepEqual(filtered().map(g=>elapsed(g.priority.date)),[lo,hi]);
+  assert.ok(filtered().every(g=>g.tone===tone));
+  assert.ok($('legendRows').innerHTML.includes(label));
+}
+for(const [change,label] of [[{replacedBy:'88'},'Orden reemplazada'],
+  [{history:[{kind:'Alzamiento'}]},'Con alzamiento'],[{history:[{kind:'Suspensión'}]},'Con suspensión']]){
+  const c={...cases[0],...change};
+  assert.equal(priorityFor(c).label,label);
+  assert.equal(priorityFor(c).tone,'lift');
+}
+const limited={...dated(15),history:[{kind:'Alzamiento parcial'}]};
+assert.equal(priorityFor(limited).label,'Muy alta');
+assert.ok(tag(limited).includes('Alzamiento limitado'));
+assert.equal(topPriority([{tone:'follow'},{tone:'lift'},{tone:'amber'}]).tone,'amber');
+assert.equal(topPriority([{tone:'lift'}]),undefined);
+reset(true);
+assert.equal(groups.length,12);
+setPriority('follow'); render();
+$('excel').onclick();
+"""
+        code = "\n".join([PAGE, *scripts, checks])
+        result = subprocess.run(["node", "-"], input=code.encode(), capture_output=True, timeout=20)
+        self.assertEqual(result.returncode, 0, result.stderr.decode())
+        with ZipFile(BytesIO(result.stdout)) as z:
+            xfs = ET.fromstring(z.read("xl/styles.xml")).find("{*}cellXfs")
+            for sheet, title in [(1, "Prioridad del mapa"), (2, "Prioridad")]:
+                table = ET.fromstring(z.read(f"xl/worksheets/sheet{sheet}.xml")).find("{*}sheetData")
+                rows = [r for r in table if int(r.get("r")) >= 5]
+                headers = ["".join(c.itertext()) for c in rows[0]]
+                cells = [r[headers.index(title)] for r in rows[1:]]
+                self.assertEqual(["".join(c.itertext()) for c in cells],
+                                 [v for v in ["Muy alta", "Alta", "Media-alta", "Media",
+                                              "Seguimiento", "Verificar situación"] for _ in range(2)])
+                self.assertEqual(len({xfs[int(c.get("s"))].get("fillId") for c in cells}), 6)
+                marked = ["".join(r[headers.index("En selección")].itertext()) for r in rows[1:]]
+                self.assertEqual(marked, ["No"] * 8 + ["Sí"] * 2 + ["No"] * 2)
 
     def test_datos_y_enlaces(self):
         for sheet in self.sheets:

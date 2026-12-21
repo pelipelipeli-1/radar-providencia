@@ -140,10 +140,11 @@ function clusters(){
  for(const c of sets){
    if(c.items.length===1){pinGroups.push(c.items[0]);continue}
    const center=L.latLngBounds(c.items.map(g=>g.xy)).getCenter();
-   const shade=c.items.some(g=>g.tone==='warm')?'warm':c.items.every(g=>g.tone==='lift')?'lift':'cold';
+   const priority=topPriority(c.items);
+   const shade=priority?.tone||'lift';
    const icon=L.divIcon({className:'point cluster',iconSize:[32,32],iconAnchor:[16,16],
     html:'<div class="clusterBubble '+shade+'">'+c.items.length+'</div>'});
-   const label=c.items[0].latest.src.city+' · '+c.items.length+' direcciones · Acercar';
+   const label=c.items[0].latest.src.city+' · '+c.items.length+' direcciones · '+(priority?'Prioridad máxima '+priority.label.toLowerCase():'Sin prioridad comercial')+' · Acercar';
    const pin=L.marker(center,{icon,alt:label,keyboard:true,zIndexOffset:100}).addTo(pins);
    clusterPins.push({xy:center,marker:pin,isCluster:true});
    pin.getElement().setAttribute('aria-label',label);
@@ -173,7 +174,8 @@ function redrawPins(){
    const icon=L.divIcon({className:'point',iconSize:[36,36],iconAnchor:[18,35],
      html:'<div class="marker '+g.tone+(focus?' chosen':'')+'"><span>'+(g.rows.length>1?g.rows.length:'')+'</span></div>'+
       (isHot&&i===0&&!selected?'<div class="pinText hot">'+ageText(g.priority)+'</div>':'')});
-   const desc=g.addr+' · '+g.latest.src.city+' · '+qty(g.rows.length,'clausura','clausuras');
+   const desc=g.addr+' · '+g.latest.src.city+' · '+qty(g.rows.length,'clausura','clausuras')+
+     ' · '+priorityFor(g.priority).label+' · '+ageText(g.priority);
    g.marker=L.marker(g.xy,{icon,keyboard:true,zIndexOffset:focus?7000:isHot?5000:g.tone==='warm'?3000:1000-i,alt:desc})
     .addTo(pins).on('click',()=>openDetail(g.id,true));
    const el=g.marker.getElement();el.setAttribute('aria-label',desc);
