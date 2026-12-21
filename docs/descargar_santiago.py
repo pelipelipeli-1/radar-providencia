@@ -4,7 +4,9 @@ Ejecutar con python descargar_santiago.py en la carpeta donde se quiera guardar
 el ZIP. No instala paquetes, no ejecuta lo descargado ni sube archivos.
 """
 import json
+import os
 import re
+import subprocess
 import time
 from datetime import date, datetime
 from http.client import HTTPException
@@ -23,7 +25,30 @@ class DirectOnly(HTTPRedirectHandler):
         return None
 
 
+def windows_fetch(exe, url, limit):
+    # Schannel del sistema. Sin curlrc, sin redirecciones y con validación TLS.
+    result = subprocess.run([
+        str(exe), '--disable', '--silent', '--show-error', '--proto', '=https',
+        '--connect-timeout', '15', '--max-time', '45', '--max-filesize', str(limit),
+        '--write-out', '%{http_code}', '--url', url
+    ], capture_output=True)
+    data, status = result.stdout[:-3], result.stdout[-3:]
+    if result.returncode:
+        raise OSError('Windows: ' + result.stderr.decode('utf8','replace').strip())
+    if status != b'200':
+        raise HTTPError(url, int(status), 'Respuesta del servidor', {}, None)
+    if len(data)>limit:
+        raise ValueError('Se superó el límite de tamaño')
+    return data
+
+
 def fetch(url, limit):
+    if url != RADAR and not LINK.fullmatch(url):
+        raise ValueError('Enlace ajeno al radar')
+    if os.name=='nt' and os.environ.get('SystemRoot'):
+        exe = Path(os.environ['SystemRoot'])/'System32'/'curl.exe'
+        if exe.is_file():
+            return windows_fetch(exe, url, limit)
     req = Request(url, headers={'User-Agent':'RadarUrbano/1.3 (consulta de transparencia municipal)'})
     with build_opener(DirectOnly).open(req, timeout=20) as response:
         data = response.read(limit+1)
@@ -80,6 +105,7 @@ def download(files, path, get=fetch):
 
 
 def main():
+    print('Radar Santiago v2 · Descarga segura de decretos', flush=True)
     try:
         from zoneinfo import ZoneInfo
         today = datetime.now(ZoneInfo('America/Santiago')).date()
