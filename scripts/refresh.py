@@ -6,14 +6,15 @@ from pathlib import Path
 from datetime import datetime
 from zoneinfo import ZoneInfo
 from . import update as prov, las_condes as lc, santiago as stgo
-from . import decretos
+from . import decretos, nunoa
 import csv
 
 ROOT=Path(__file__).resolve().parents[1]
 STATE=ROOT/'.estado'
 SOURCES={'Providencia':('datos.js','REGISTRO','calles.json.gz'),
          'Las Condes':('condes.js','CONDES','calles_lc.json.gz'),
-         'Santiago':('santiago.js','SANTIAGO','calles_stgo.json.gz')}
+         'Santiago':('santiago.js','SANTIAGO','calles_stgo.json.gz'),
+         'Ñuñoa':('nunoa.js','NUNOA','calles_nunoa.json.gz')}
 
 def key(c):
     return (c['date'], c['number'], c.get('address',''), c.get('unit',''))
@@ -28,6 +29,9 @@ def mark_seen(data,previous):
         case['detected']=known.get(key(case),unique.get(key(case)[:2],data['checked']))
 
 def validate(city,data,previous):
+    if city == 'Ñuñoa':
+        nunoa.validate(data,previous)
+        return
     if city == 'Santiago':
         stgo.validate(data, datetime.fromisoformat(data['checked']).date(), previous)
         return
@@ -74,6 +78,12 @@ def build(today,local=None,remember=True):
             if city=='Providencia':
                 raw=(local/'provi.csv').read_bytes() if local else prov.download()
                 data=prov.parse(raw,today,index)
+            elif city == 'Ñuñoa':
+                if local:
+                    with (local/'nunoa.csv').open(encoding='latin1',newline='') as rows:
+                        data=nunoa.parse(csv.reader(rows,delimiter=';'),today,old)
+                else:
+                    data=nunoa.fetch(today,old)
             elif city == 'Santiago':
                 if local:
                     tables = {y: ((local/f'stgo{y}.csv').read_bytes(), None)
@@ -104,7 +114,13 @@ def build(today,local=None,remember=True):
             # Una lectura de PDF nunca debe impedir la publicación de las tablas.
             enriched=dict(data,cases=[dict(c) for c in data['cases']])
             try:
-                decretos.scan(city,enriched['cases'],index,STATE/(file+'.pdf.json') if remember else None)
+                pending=enriched['cases']
+                if city == 'Ñuñoa':
+                    enriched['other']=[dict(e) for e in data['other']]
+                    pending=pending+enriched['other']
+                decretos.scan(city,pending,index,STATE/(file+'.pdf.json') if remember else None)
+                if city == 'Ñuñoa':
+                    nunoa.link(enriched)
                 validate(city,enriched,data)
                 data=enriched
             except (OSError,ValueError,KeyError,IndexError) as exc:

@@ -67,7 +67,7 @@ const makeXlsx=(()=>{
   function sheet({name,title,note,credit,columns,rows},number,files){
     const n=columns.length, end=col(n), links=[], refs=[];
     function addLink(ref,href){
-      if(!/^https:\/\//i.test(href))throw new Error('Enlace no válido');
+      if(!/^https:\/\//i.test(href)&&!nunoaPdf(href))throw new Error('Enlace no válido');
       refs.push(['hyperlink',href]);
       links.push(`<hyperlink ref="${ref}" r:id="rId${refs.length}"/>`);
     }

@@ -3,6 +3,7 @@ const $=id=>document.getElementById(id);
 const sources=[
  {slug:'santiago',city:'Santiago',db:window.SANTIAGO,url:'https://www.portaltransparencia.cl/PortalPdT/buscador-es?search_org=MU308&search_usr=clausura',title:'Portal de Transparencia · MU308'},
  {slug:'providencia',city:'Providencia',db:window.REGISTRO,url:'https://transparencia.providencia.cl/Carpeta/VerTabla/10402/1',title:'Registro municipal de clausuras'},
+ {slug:'nunoa',city:'Ñuñoa',db:window.NUNOA,url:'https://www.portaltransparencia.cl/PortalPdT/directorio-de-organismos-regulados/?org=MU186',title:'Decretos Histórico · MU186'},
  {slug:'las-condes',city:'Las Condes',db:window.CONDES,url:'https://transparencia.lascondes.cl/transparencia/actos_permisos_comerciales.html',title:'Decretos de patentes municipales'}
 ];
 const paths={
@@ -32,7 +33,12 @@ function yearStart(day){
  const [y,m,d]=day.split('-').map(Number);
  return new Date(Date.UTC(y-1,m-1,Math.min(d,new Date(Date.UTC(y-1,m,0)).getUTCDate()))).toISOString().slice(0,10);
 }
-function inRange(row){return row.date>=yearStart(lastDay)&&row.date<=lastDay}
+const nunoaStart='2026-01-01';
+function inRange(row,slug,archive=false){
+ const start=slug==='nunoa'&&archive?nunoaStart:yearStart(lastDay);
+ return row.date>=start&&row.date<=lastDay&&(slug!=='nunoa'||row.date>=nunoaStart)
+}
+const monthLabel=m=>new Intl.DateTimeFormat('es-CL',{month:'long',year:'numeric',timeZone:'UTC'}).format(new Date(m+'-01'));
 const elapsed=iso=>Math.round((Date.parse(lastDay)-Date.parse(iso))/86400000);
 const fmt=iso=>new Intl.DateTimeFormat('es-CL',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'}).format(new Date(iso)).replaceAll('.','');
 const time=iso=>'<time datetime="'+iso+'">'+fmt(iso)+'</time>';
@@ -58,7 +64,7 @@ const priorities=[
 });
 function priorityFor(c){
  if(c.replacedBy)return {tone:'lift',label:'Orden reemplazada'};
- if(lifted(c))return {tone:'lift',label:'Con alzamiento'};
+ if(lifted(c))return {tone:'lift',label:c.reviewLift?'Revisar alzamiento':'Con alzamiento'};
  if(suspended(c))return {tone:'lift',label:'Con suspensión'};
  const age=elapsed(c.date);
  if(!Number.isFinite(age)||age<0)return {tone:'lift',label:'Revisar fecha'};
@@ -70,7 +76,8 @@ function tag(c){
  const note=partial(c)&&!restricted(c)?'<span class="limited">Alzamiento limitado</span>':'';
  return '<span class="badges"><span class="tag '+p.tone+'" title="'+(p.description||p.label)+'">'+p.label+'</span>'+note+'</span>';
 }
-const officialLink=url=>/^https:\/\/(?:(?:firma|www|transparencia)\.providencia|(?:archivos|transparencia|www)\.lascondes|transparencia\.munistgo|www\.portaltransparencia)\.cl\//i.test(url);
+const nunoaPdf=url=>/^https?:\/\/sidi\.nunoa\.cl\/(?:Decretos|transparencia\/(?:admun\/)?)20\d{2}\/(?:Decreto_)?\d{1,6}\.pdf(?:#page=\d+)?$/.test(url);
+const officialLink=url=>nunoaPdf(url)||/^https:\/\/(?:(?:firma|www|transparencia)\.providencia|(?:archivos|transparencia|www)\.lascondes|transparencia\.munistgo|www\.portaltransparencia)\.cl\//i.test(url);
 const mapsLink=(addr,city)=>'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(addr+', '+city+', Chile');
 function pdf(c,source){
  const url=officialLink(c.url)?c.url:officialLink(c.source)?c.source:source.url;
@@ -99,7 +106,7 @@ $('legendRows').innerHTML=priorities.map(p=>
 ).join('')+'<button type="button" class="lift" data-priority="lift"><em></em>Alzamiento total, suspensión o reemplazo</button>';
 $('legend').open=!matchMedia('(max-width: 1080px), (max-height: 600px)').matches;
 function setPriority(key){
- if(key&&key!==settings.priority)settings.period=0;
+ if(key&&key!==settings.priority&&settings.period>0)settings.period=0;
  settings.priority=key;
 }
 document.querySelectorAll('[data-priority]').forEach(b=>b.onclick=()=>{
@@ -107,12 +114,18 @@ document.querySelectorAll('[data-priority]').forEach(b=>b.onclick=()=>{
  if(mobile.matches)$('legend').open=false;
  render();
 });
-function activeCases(){return sources.flatMap(src=>src.db.cases.filter(inRange).map(c=>({...c,src,
+const archiveMode=()=>$('city').value==='nunoa'&&settings.period===-1;
+function activeCases(){return sources.flatMap(src=>src.db.cases.filter(c=>inRange(c,src.slug,true)).map(c=>({...c,src,
   id:src.slug+'|'+(c.address||c.date+'-'+c.number),
   dist:c.point?map.distance(c.point,baquedano):Infinity,
   text:norm([src.city,c.address,c.addressProof?.fullAddress,c.unit,c.trade,c.number,c.reason,c.date,...c.history.map(h=>h.number+' '+h.kind)].join(' '))}))).sort((a,b)=>b.date.localeCompare(a.date)||Number(b.number)-Number(a.number))}
 let cases=activeCases();
 function header(){
+ const nunoa=$('city').value==='nunoa';
+ $('since2026').hidden=!nunoa;
+ $('nunoaCoverage').hidden=!nunoa;
+ if(nunoa)$('nunoaCoverage').textContent='Ñuñoa · Decretos publicados hasta '+monthLabel(window.NUNOA.months.at(-1));
+ $('excel').title=archiveMode()?'Descargar el último año de todas las comunas y Ñuñoa desde 2026':'Descargar Excel de todas las comunas del último año, incluso con filtros activos';
  const relevant=sources.filter(src=>$('city').value==='all'||src.slug===$('city').value);
  const late=relevant.filter(s=>s.db.stale||elapsed(s.db.checked)>2);
  const day=relevant.map(s=>s.db.checked).sort()[0];
@@ -125,7 +138,8 @@ function header(){
 function changeCity(slug){
  $('city').value=sources.some(src=>src.slug===slug)?slug:'all';
  if($('city').value==='las-condes')settings.near=false;
- if(/^https?:$/.test(location.protocol))history.replaceState(null,'',location.pathname+location.search+($('city').value==='all'?'':'#'+$('city').value));
+ if($('city').value!=='nunoa'&&settings.period===-1)settings.period=0;
+ if(/^https?:$/.test(location.protocol))history.replaceState(null,'',location.pathname+location.search+($('city').value==='all'?'':'#'+$('city').value)+(archiveMode()?'/desde-2026':''));
 }
 function sortDate(g){
  const key=$('sort').value;
@@ -153,9 +167,10 @@ function filtered(){
  const words=norm($('query').value).split(' ').filter(Boolean);
  const selected=cases.filter(c=>{
    if($('city').value!=='all'&&c.src.slug!==$('city').value)return false;
+   if(!inRange(c,c.src.slug,archiveMode()))return false;
    if(settings.priority&&priorityFor(c).tone!==settings.priority)return false;
    const age=elapsed(c.date);
-   return !(settings.period&&(age<0||age>=settings.period)||settings.near&&c.dist>2000||!matchesReason(c)||
+   return !(settings.period>0&&(age<0||age>=settings.period)||settings.near&&c.dist>2000||!matchesReason(c)||
      settings.state==='open'&&restricted(c)||settings.state==='replaced'&&!c.replacedBy||settings.state==='suspended'&&!suspended(c)||settings.state==='lifted'&&!lifted(c)||settings.state==='partial'&&(!partial(c)||lifted(c)))&&
      words.every(w=>c.text.includes(w));
  });
@@ -173,7 +188,7 @@ function mode(name){
 }
 function reset(keepCity=false){
  Object.assign(settings,defaults);
- if(!keepCity)changeCity('all');$('query').value='';$('sort').value='new';render()
+ changeCity(keepCity?$('city').value:'all');$('query').value='';$('sort').value='new';render()
 }
 const stateNames={all:'Todos los decretos',open:'Sin alzamiento total, suspensión ni reemplazo',suspended:'Con suspensión',lifted:'Con alzamiento',partial:'Alzamiento temporal o parcial',replaced:'Orden reemplazada'};
 function render(){
@@ -208,7 +223,7 @@ function render(){
  }
  for(const g of groups){
    const b=document.createElement('button');b.className='row';g.button=b;
-   const c=g.latest,trade=c.trade||(c.src.slug==='santiago'?(c.unit&&g.rows.length===1?c.unit:g.xy?'Decreto N.º '+c.number:'Dirección pendiente'):'Giro no indicado'),extra=new Set(g.rows.map(r=>r.trade)).size-1;
+   const c=g.latest,trade=c.trade||(['santiago','nunoa'].includes(c.src.slug)?(c.unit&&g.rows.length===1?c.unit:g.xy?'Decreto N.º '+c.number:'Dirección pendiente'):'Giro no indicado'),extra=new Set(g.rows.map(r=>r.trade)).size-1;
    const dateLabel={published:'Publ. ',detected:'Det. '}[$('sort').value]||'';
    const stamp=sortDate(g);
    b.innerHTML='<span class="between" style="display:flex;align-items:center">'+tag(g.priority)+'<span class="stamp">'+dateLabel+(stamp?time(stamp):'s/f')+'</span>'+'</span><strong>'+escapeText(g.addr)+'</strong>'+
@@ -231,11 +246,12 @@ function eventCard(c){
    (c.addressProof.method==='manual'?'Revisada en el PDF':'Lectura automática del PDF')+'<br><a class="pdf" target="_blank" rel="noopener noreferrer" href="'+escapeText(evidence.href)+'">'+escapeText(evidence.label)+icon('out')+'</a></dd>':
    c.addressFrom?'<dt>Dirección</dt><dd>Según acto vinculado N.º '+escapeText(c.addressFrom)+'</dd>':'';
  const doc=evidence&&c.number===c.addressProof.number?'':'<dt>Documento</dt><dd>'+pdf(c,c.src)+'</dd>';
- const table=c.src.slug==='santiago'&&c.source?.startsWith('https://www.portaltransparencia.cl/PortalPdT/')?
+ const table=c.url&&c.source?.startsWith('https://www.portaltransparencia.cl/PortalPdT/')?
    '<dt>Registro</dt><dd><a class="pdf" target="_blank" rel="noopener noreferrer" href="'+escapeText(c.source)+'">Tabla municipal '+c.date.slice(0,4)+icon('out')+'</a></dd>':'';
  let last=c.history.length?'<div class="history"><strong>Actos vinculados</strong>'+c.history.map(h=>'<p>'+escapeText(h.kind)+time(h.date)+pdf(h,c.src)+'</p>').join('')+'</div>':'';
  return '<article class="case"><div class="between" style="display:flex;align-items:center">'+tag(c)+time(c.date)+'</div>'+
- '<h3>'+escapeText(c.trade||(c.src.slug==='santiago'?'Clausura · N.º '+c.number:'Giro no indicado'))+'</h3><dl>'+(c.unit?'<dt>Unidad</dt><dd>'+escapeText(c.unit)+'</dd>':'')+
+ (c.notice?'<div class="notice caution">'+escapeText(c.notice)+'</div>':'')+
+ '<h3>'+escapeText(c.trade||(['santiago','nunoa'].includes(c.src.slug)?'Clausura · N.º '+c.number:'Giro no indicado'))+'</h3><dl>'+(c.unit?'<dt>Unidad</dt><dd>'+escapeText(c.unit)+'</dd>':'')+
  origin+'<dt>Motivo</dt><dd>'+escapeText(c.reason)+'</dd><dt>Decreto</dt><dd>'+fmt(c.date)+' · '+ageText(c)+'</dd>'+
  '<dt>Publicación</dt><dd>'+(c.published?fmt(c.published):'Sin fecha informada')+'</dd>'+
  '<dt>Detección</dt><dd>'+fmt(c.detected||c.src.db.checked)+'</dd>'+doc+table+'</dl>'+last+'</article>';
@@ -244,7 +260,7 @@ function openDetail(id,fromMap){
  const g=groups.find(v=>v.id===id);if(!g)return;
  if(!current)priorView=[map.getCenter(),map.getZoom()];
  current=id;
- const c=g.latest,all=cases.filter(r=>r.id===id);
+ const c=g.latest,all=cases.filter(r=>r.id===id&&inRange(r,r.src.slug,archiveMode()));
  const where=!g.xy?'Sin ubicación cartográfica':escapeText(c.geoReference||precisionLabels[c.precision]||'Ubicación aproximada')+' · '+distance(g.dist)+' del metro Baquedano';
  const maps=mapsLink(g.addr,c.src.city);
  const box=$('detail');box.hidden=false;
@@ -285,16 +301,16 @@ function sourceList(){
  return sources.map(src=>{
     const db=src.db;
     const last=db.months?.at(-1);
-    const coverage=last?' · Hasta '+new Intl.DateTimeFormat('es-CL',{month:'long',year:'numeric',timeZone:'UTC'}).format(new Date(last+'-01')):'';
-    const catalog=src.slug==='santiago'?'<br><a href="https://opendata.portaltransparencia.cl/dataset/ta-actos-terceros-reservados" target="_blank" rel="noopener noreferrer">Datos abiertos del Consejo para la Transparencia ↗</a><br>La descarga nacional puede tener rezago respecto del buscador.':'';
-    return '<p><b>'+src.city+' · '+qty(db.cases.filter(inRange).length,'clausura','clausuras')+'</b><br>Consulta del '+fmt(db.checked)+coverage+'<br><a href="'+src.url+'" target="_blank" rel="noopener noreferrer">'+src.title+' ↗</a>'+catalog+'</p>';
+    const coverage=last?' · Hasta '+monthLabel(last):'';
+    const catalog=['santiago','nunoa'].includes(src.slug)?'<br><a href="https://opendata.portaltransparencia.cl/dataset/ta-actos-terceros-reservados" target="_blank" rel="noopener noreferrer">Datos abiertos del Consejo para la Transparencia ↗</a><br>La descarga nacional puede tener rezago respecto del buscador.':'';
+    return '<p><b>'+src.city+' · '+qty(db.cases.filter(c=>inRange(c,src.slug,archiveMode())).length,'clausura','clausuras')+'</b><br>Consulta del '+fmt(db.checked)+coverage+'<br><a href="'+src.url+'" target="_blank" rel="noopener noreferrer">'+src.title+' ↗</a>'+catalog+'</p>';
  }).join('');
 }
-$('source').onclick=()=>modal('Fuentes oficiales',sourceList()+'<p>Se muestran los últimos doce meses según la fecha del decreto. Providencia y Las Condes tienen cobertura desde enero de 2026. Santiago usa los decretos de Segunda Sección. La municipalidad puede publicar un decreto días o semanas después de emitirlo. Se incluyen órdenes explícitas de clausura y se excluyen las simples suspensiones de patente.</p>');
+$('source').onclick=()=>modal('Fuentes oficiales',sourceList()+'<p>La vista inicial muestra los últimos doce meses según la fecha del decreto. Providencia, Las Condes y Ñuñoa tienen cobertura desde enero de 2026. Selecciona Ñuñoa y «Desde 2026» para ver su histórico. Los enlaces de sus PDF usan el servidor HTTP del municipio. Santiago usa los decretos de Segunda Sección. La municipalidad puede publicar un decreto días o semanas después de emitirlo. Se incluyen órdenes explícitas de clausura y se excluyen las simples suspensiones de patente.</p>');
 $('info').onclick=()=>{
- const other=sources.flatMap(src=>src.db.other.filter(inRange).map(e=>({...e,src})));
+ const other=sources.flatMap(src=>src.db.other.filter(c=>inRange(c,src.slug,archiveMode())).map(e=>({...e,src})));
  modal('Sobre el registro',sourceList()+
- '<p><b>Último año</b><br>Desde el '+fmt(yearStart(lastDay))+' hasta el '+fmt(lastDay)+'. Santiago usa los decretos de Segunda Sección (MU308). Se revisan las tablas, los actos vinculados y los PDF disponibles. Cuando falta una ubicación comprobable, la orden sigue en «Decretos sin ubicar».</p>'+
+ '<p><b>Período</b><br>El último año abarca del '+fmt(yearStart(lastDay))+' al '+fmt(lastDay)+'. Ñuñoa incluye «Decretos Histórico» de MU186 con la opción «Desde 2026». Si una orden y su alzamiento difieren en la dirección o la fecha, revisa la advertencia en la ficha. Santiago usa los decretos de Segunda Sección (MU308). Se revisan las tablas, los actos vinculados y los PDF disponibles. Cuando falta una ubicación comprobable, la orden sigue en «Decretos sin ubicar».</p>'+
  '<p><b>Tres fechas distintas</b><br>El decreto ordena la medida. La publicación es la fecha informada por el municipio. La detección indica cuándo la encontró Radar Urbano por primera vez en su historial. Puedes ordenar por cualquiera de estas fechas. Los filtros de 7 y 30 días siempre usan el decreto.</p>'+
  '<p><b>Prioridad comercial por fecha del decreto</b><br>'+priorities.map(p=>p.description).join('<br>')+'</p>'+
  '<p>El día del decreto cuenta como día 0 en hora de Santiago. El gris indica alzamiento total, suspensión o reemplazo de la orden. La prioridad es una guía para el seguimiento y no confirma que el local siga cerrado. Toca una categoría en la leyenda para filtrarla y vuelve a tocarla para quitar el filtro.</p>'+
@@ -307,7 +323,7 @@ $('info').onclick=()=>{
 $('close').onclick=()=>$('dialog').close();
 $('excel').onclick=()=>{
  renew();
- downloadExcel(cases,groups,lastDay);
+ downloadExcel(cases.filter(c=>inRange(c,c.src.slug,archiveMode())),groups,lastDay,archiveMode());
 };
 $('dialog').onclick=e=>{if(e.target===$('dialog'))$('dialog').close()};
 $('fit').onclick=()=>{if(current)closeDetail(true);fitGroups(groups)};
@@ -316,6 +332,11 @@ $('clearMap').onclick=()=>{if(groups.length){mode('list');$('list').querySelecto
 $('city').onchange=()=>{changeCity($('city').value);render()};
 function openRoute(){
  const hash=location.hash.slice(1),[city,year,number]=hash.split('/');
+ if(city==='nunoa'&&year==='desde-2026'){
+   Object.assign(settings,defaults,{period:-1});
+   $('query').value='';$('sort').value='new';changeCity(city);render();return;
+ }
+ if(settings.period===-1)settings.period=0;
  changeCity(city);
  if(year==='obras'){
    Object.assign(settings,defaults,{reason:worksReason});
@@ -325,13 +346,16 @@ function openRoute(){
  reset(true);
  const c=cases.find(c=>c.src.slug===city&&c.date.slice(0,4)===year&&c.number===number);
  if(c){
+   if(city==='nunoa'&&!inRange(c,city)){settings.period=-1;render()}
    openDetail(c.id,false);
    if(/^https?:$/.test(location.protocol))history.replaceState(null,'',location.pathname+location.search+'#'+city+'/'+year+'/'+number);
  }
 }
 window.addEventListener('hashchange',openRoute);
 $('query').oninput=render;$('sort').onchange=render;
-document.querySelectorAll('[data-days]').forEach(b=>b.onclick=()=>{setPriority('');settings.period=+b.dataset.days;render()});
+document.querySelectorAll('[data-days]').forEach(b=>b.onclick=()=>{
+ setPriority('');settings.period=+b.dataset.days;changeCity($('city').value);render()
+});
 $('near').onclick=()=>{settings.near=!settings.near;render()};
 $('switch').onclick=()=>mode(which==='map'?'list':'map');
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&current&&!$('dialog').open)closeDetail(false)});

@@ -42,7 +42,7 @@ jobs:
           key: radar-v2-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
             radar-v2-
-      - name: Actualizar Providencia, Las Condes y Santiago
+      - name: Actualizar Providencia, Las Condes, Santiago y Ñuñoa
         env:
           OMP_THREAD_LIMIT: '1'
         run: python -m scripts.refresh
@@ -54,6 +54,10 @@ jobs:
           node --check docs/condes.js
           node --check docs/oriente.js
           node --check docs/santiago.js
+          node --check docs/limite_nunoa.js
+          node --check docs/nunoa.js
+          node --check docs/excel.js
+          node --check docs/xlsx.js
           node --check docs/centro.js
           python -m unittest discover -s tests -v
       - name: Guardar historial de detección

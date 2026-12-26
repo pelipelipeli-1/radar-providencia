@@ -7,7 +7,7 @@ from collections import defaultdict
 from update import streetkey
 ROOT=Path(__file__).resolve().parents[1]
 
-def make(roads,areas,points,metros,poly,extension=False,centro=False):
+def make(roads,areas,points,metros,poly,extension=False,centro=False,nunoa=False):
     from PIL import Image,ImageDraw
     def pos(x,y):return round((x+70.7)*50000),round((y+33.5)*50000)
     m=Image.new('1',(14000,8500))
@@ -17,9 +17,16 @@ def make(roads,areas,points,metros,poly,extension=False,centro=False):
         if not inzone(x,y) or not m.getpixel(pos(x,y)) or not n.isdigit() or ';' in s:continue
         key=streetkey(s)
         addresses[key].append([n,y,x])
-    with gzip.open(ROOT/'scripts'/('calles_stgo.json.gz' if centro else 'calles_lc.json.gz' if extension else 'calles.json.gz'),'wt') as f:json.dump(addresses,f,separators=(',',':'),ensure_ascii=False)
+    filename = ('calles_nunoa.json.gz' if nunoa else 'calles_stgo.json.gz' if centro
+                else 'calles_lc.json.gz' if extension else 'calles.json.gz')
+    with gzip.open(ROOT/'scripts'/filename,'wt',encoding='utf8') as f:json.dump(addresses,f,separators=(',',':'),ensure_ascii=False)
     def xy(x,y):return [round((x+70.6)*1e5),round((-y-33.4)*1e5)]
     def flat(c):return [v for p in c for v in xy(*p)]
+    if nunoa:
+        # El plano base cubre toda Ñuñoa. Solo falta su límite, sin duplicar vías.
+        (ROOT/'docs'/'limite_nunoa.js').write_text(
+            'window.LIMITE_NUNOA='+json.dumps(flat(poly),separators=(',',':'))+';\n', encoding='utf8')
+        return
     shapes=defaultdict(list)
     names={}
     for k,n,c in roads:
@@ -83,6 +90,9 @@ def boundary(file,relation):
 if __name__=='__main__':
     file=sys.argv[1]
     Geo().apply_file(file,locations=True)
+    make([],[],points,[],boundary(file,162993),nunoa=True)
+    if '--nunoa' in sys.argv:
+        sys.exit(0)
     if '--centro' not in sys.argv:
         for ext,relation in [(False,162983),(True,162991)]:
             def belongs(x,y):return east(x,y) and original(x,y)!=ext

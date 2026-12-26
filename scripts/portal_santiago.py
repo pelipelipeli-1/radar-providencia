@@ -34,7 +34,7 @@ class Catalogue:
             raise ValueError('Tiempo agotado en el catálogo CPLT')
         last = offset + size - 1
         headers = {'Range': f'bytes={offset}-{last}', 'Accept-Encoding': 'identity',
-                   'User-Agent': 'RadarUrbano/3.0 (lectura de datos abiertos, MU308)'}
+                   'User-Agent': 'RadarUrbano/3.1 (lectura de datos abiertos, MU308 y MU186)'}
         try:
             with urlopen(Request(CSV, headers=headers), timeout=35) as response:
                 cr = response.headers.get('Content-Range', '')
@@ -54,7 +54,7 @@ class Catalogue:
             raise ValueError('Transferencia interrumpida por el catálogo CPLT') from exc
 
 
-def start_position(source):
+def start_position(source, org=ORG):
     # El CSV nacional se agrupa por organismo ascendente. Mantener un margen
     # antes del primer registro para incluir incluso la fila que toca el corte.
     low, high = 0, source.total
@@ -65,16 +65,17 @@ def start_position(source):
                  and parts[0].isdigit() and re.fullmatch(rb'[A-Z]{2}\d{3}', parts[4])]
         if not codes or codes != sorted(codes):
             raise ValueError('No se puede determinar el orden del catálogo CPLT')
-        if codes[0] < ORG:
+        if codes[0] < org:
             low = mid
         else:
             high = mid
     return max(0, low - PROBE)
 
 
-def municipality(source):
-    """Lee filas completas en orden de idPagina descendente hasta la serie de 2025."""
-    offset = start_position(source)
+def municipality(source, org=ORG, min_page=int(PAGES[2025])):
+    """Lee solo el bloque del organismo hasta la primera tabla que se requiere."""
+    offset = start_position(source, org)
+    slug = org.decode('ascii')
     pending = b''
     previous = None
     before = False
@@ -93,22 +94,22 @@ def municipality(source):
             if len(parts) < 5 or not parts[0].isdigit():
                 continue
             code = parts[4]
-            if code != ORG:
-                if code < ORG:
+            if code != org:
+                if code < org:
                     before = True
                 if previous is not None:
-                    raise ValueError('Fin prematuro del bloque MU308')
+                    raise ValueError('Fin prematuro del bloque ' + slug)
                 continue
             if not before:
-                raise ValueError('No se encontró el inicio del bloque MU308')
+                raise ValueError('No se encontró el inicio del bloque ' + slug)
             page_id = int(parts[0])
             if previous is not None and page_id > previous:
-                raise ValueError('Cambió el orden de las tablas MU308')
+                raise ValueError('Cambió el orden de las tablas ' + slug)
             previous = page_id
-            if page_id < int(PAGES[2025]):
+            if page_id < min_page:
                 return
             if len(parts) != 20:
-                raise ValueError('Estructura inesperada en una fila de Santiago')
+                raise ValueError('Estructura inesperada en una fila de ' + slug)
             yield [field.decode('latin1').strip() for field in parts]
     raise ValueError('Bloque municipal incompleto')
 

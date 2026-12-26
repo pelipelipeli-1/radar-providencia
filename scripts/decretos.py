@@ -10,6 +10,7 @@ from urllib.error import HTTPError
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 from .santiago import PDF, STREETS as SANTIAGO_STREETS, location
+from . import nunoa
 from .update import clean, fold, locate, streetkey
 
 LIMIT = 15_000_000
@@ -32,7 +33,7 @@ def apply_verified(city, cases, index):
         if 'fullAddress' in record:
             proof['fullAddress'] = record['fullAddress']
         case.update(address=record['address'], unit=record['unit'], addressProof=proof)
-        for field in ('trade', 'reason'):
+        for field in ('trade', 'reason', 'notice', 'reviewLift'):
             if field in record and case.get(field) in ('', None, 'Consultar el decreto original'):
                 case[field] = record[field]
         if 'replacedBy' in record:
@@ -66,6 +67,8 @@ class DirectOnly(HTTPRedirectHandler):
 
 def valid_link(case, city):
     url = case.get('url', '')
+    if city == 'Ñuñoa':
+        return nunoa.valid_link(case)
     if city == 'Providencia':
         return bool(re.fullmatch(
             r'https://firma\.providencia\.cl/dsign/cgi/sdoc\.exe/sdoc/document\?id=[\w%+/=.-]+', url))
@@ -139,6 +142,8 @@ def consistent(case, found):
 
 def extract(pages, case, city, index, method='texto'):
     """Exige una orden explícita, dirección única y corroboración independiente."""
+    if city == 'Ñuñoa':
+        return nunoa.extract_pdf(pages, case, index, method)
     pages = [clean(p.upper().translate(PUNCT)) for p in pages]
     if not pages:
         return None
@@ -225,6 +230,8 @@ def restore(city, data, previous, index):
                 or c.get('url') != prior.get('url') or not consistent(c, prior)):
             continue
         c['addressProof'] = prior['addressProof']
+        if city == 'Ñuñoa' and prior.get('reason'):
+            c['reason'] = prior['reason']
         if not c.get('address'):
             for field in ('address', 'point', 'precision'):
                 c[field] = prior[field]
@@ -235,7 +242,9 @@ def restore(city, data, previous, index):
 def scan(city, cases, index, cache=None, fetch=get_pdf):
     """Cola rotativa acotada. Los errores de un PDF no descartan el registro municipal."""
     pending = [c for c in cases if not c.get('addressProof') and valid_link(c, city)
-               and (not c.get('address') or c['precision'] in ('pendiente','aproximada','interpolada'))]
+               and (not c.get('address') or c['precision'] in ('pendiente','aproximada','interpolada'))
+               and (city != 'Ñuñoa' or c['kind'] == 'Clausura' or
+                    (c['kind'] != 'Otro acto' and 'targets' not in c))]
     if not pending or not (shutil.which('pdftotext') or shutil.which('tesseract')):
         return
     # El contador reparte el trabajo entre las consultas diarias, incluso si hay errores.
@@ -249,8 +258,9 @@ def scan(city, cases, index, cache=None, fetch=get_pdf):
     pending.sort(key=lambda c: (queue[case_id(c)], bool(c.get('address'))))
     start = time.monotonic()
     failures = 0
-    for i, case in enumerate(pending[:15 if city == 'Santiago' else 3]):
-        if time.monotonic() - start > (80 if city == 'Santiago' else 20):
+    large = city in ('Santiago', 'Ñuñoa')
+    for i, case in enumerate(pending[:15 if large else 3]):
+        if time.monotonic() - start > (80 if large else 20):
             break
         if i:
             time.sleep(1)
@@ -261,7 +271,8 @@ def scan(city, cases, index, cache=None, fetch=get_pdf):
             found = read_pdf(blob, case, city, index)
             if found:
                 case.update(found)
-                result = 'dirección respaldada en página ' + str(found['addressProof']['page'])
+                result = ('vínculo explícito con la orden original' if 'targets' in found else
+                          'dirección respaldada en página ' + str(found['addressProof']['page']))
             else:
                 result = 'sin coincidencia inequívoca'
         except HTTPError as exc:

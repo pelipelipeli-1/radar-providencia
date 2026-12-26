@@ -17,7 +17,7 @@ for(const sector of [ORIENTE,CENTRO]){
 }
 BASE.names.sort((a,b)=>b[0]-a[0]);
 const roadShapes={};
-for(const [key,rows] of Object.entries({...BASE.shapes,boundary:[BASE.boundary,ORIENTE.boundary,CENTRO.boundary]})){
+for(const [key,rows] of Object.entries({...BASE.shapes,boundary:[BASE.boundary,ORIENTE.boundary,CENTRO.boundary,LIMITE_NUNOA]})){
   const path=new Path2D();
   for (const r of rows) {
     path.moveTo(r[0],r[1]); for(let i=2;i<r.length;i+=2)path.lineTo(r[i],r[i+1]);
@@ -98,7 +98,7 @@ const anchor=L.circleMarker(baquedano,{radius:5,weight:2,color:'#fff',fillColor:
 function fitGroups(items){
  const pos=items.filter(g=>g.xy).map(g=>g.xy);
  if(!pos.length){
-   const centers={'las-condes':[-33.403,-70.56],santiago:[-33.45,-70.657]};
+   const centers={'las-condes':[-33.403,-70.56],santiago:[-33.45,-70.657],nunoa:[-33.456,-70.60]};
    map.setView(centers[document.getElementById('city').value]||[-33.432,-70.619],13.5,{animate:false});return
  }
  const mobile=map.getSize().x<520;

@@ -46,8 +46,13 @@ input::placeholder{color:#758481}
 #filters{width:42px}
 #filters.active{background:#e0f2e9;border-color:var(--green)}
 .period{margin-top:13px;gap:4px;background:var(--light);border-radius:10px;padding:4px}
-.period button{height:31px;border-radius:7px;flex:1.35;font-size:13px;color:#586b68;white-space:nowrap}
+.period button{height:31px;border-radius:7px;flex:1.35;font-size:13px;color:#586b68;white-space:nowrap;gap:3px}
 .period button:first-child{flex:.85}
+.period:has(#since2026:not([hidden])) button{flex:1;font-size:12px}
+.period:has(#since2026:not([hidden])) button span{display:none}
+.period:has(#since2026:not([hidden])) button[data-days="0"],#since2026{flex:1.4}
+#nunoaCoverage{font-weight:520;color:#506560;margin:-6px 0 12px;font-size:12px}
+.case .notice.caution{color:#75450d;background:#fff4dc}
 .period button[aria-pressed=true]{background:var(--green);color:white;box-shadow:0 1px 3px #142e2828}
 #applied:not(:empty){display:flex;flex-wrap:wrap;gap:5px;margin-top:11px}
 #applied button{background:#eaf4ef;color:var(--green);padding:3px 8px;border-radius:7px;font-size:12px}

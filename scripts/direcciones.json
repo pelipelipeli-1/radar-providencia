@@ -1640,5 +1640,422 @@
       "trade": "Venta de ropa",
       "reason": "Funcionamiento sin patente ni autorización municipal"
     }
+  },
+  "Ñuñoa": {
+    "2907": {
+      "date": "2026-11-30",
+      "address": "Av. Manuel Montt 2559",
+      "unit": "Local 1",
+      "page": 1,
+      "reason": "Funcionamiento sin patente"
+    },
+    "2906": {
+      "date": "2026-11-30",
+      "address": "Av. Diagonal Oriente 1905",
+      "unit": "",
+      "page": 1,
+      "reason": "Funcionamiento sin patente"
+    },
+    "2670": {
+      "date": "2026-11-05",
+      "address": "Av. Irarrázaval 3502",
+      "unit": "",
+      "page": 1,
+      "trade": "Cafetería y expendio de alimentos",
+      "reason": "Funcionamiento sin patente"
+    },
+    "2651": {
+      "date": "2026-11-03",
+      "address": "Av. Irarrázaval 3600",
+      "unit": "",
+      "page": 1,
+      "trade": "Heladería sin venta de alcohol",
+      "reason": "Funcionamiento sin patente"
+    },
+    "2447": {
+      "date": "2026-10-06",
+      "address": "Dr. Johow 877-A",
+      "unit": "",
+      "page": 1,
+      "trade": "Gimnasio de artes marciales",
+      "reason": "Funcionamiento sin patente"
+    },
+    "2394": {
+      "date": "2026-09-30",
+      "address": "Exequiel Fernández 62",
+      "unit": "",
+      "page": 1,
+      "trade": "Venta de muebles",
+      "reason": "Funcionamiento sin patente"
+    },
+    "2356": {
+      "date": "2026-09-25",
+      "address": "Av. Alcalde Jorge Monckeberg 275",
+      "unit": "",
+      "page": 1,
+      "trade": "Venta de insumos médicos",
+      "reason": "Funcionamiento sin patente"
+    },
+    "2354": {
+      "date": "2026-09-25",
+      "address": "General Gorostiaga 1223",
+      "unit": "",
+      "page": 1,
+      "trade": "Clínica veterinaria",
+      "reason": "Funcionamiento sin patente"
+    },
+    "2314": {
+      "date": "2026-09-17",
+      "address": "Heriberto Covarrubias 722",
+      "unit": "",
+      "page": 1,
+      "trade": "Venta de carne a comercios especializados",
+      "reason": "Funcionamiento sin patente"
+    },
+    "2239": {
+      "date": "2026-09-09",
+      "address": "Av. Irarrázaval 2461",
+      "unit": "Local 3",
+      "page": 1,
+      "trade": "Venta de inciensos",
+      "reason": "Funcionamiento sin patente",
+      "notice": "La orden y el alzamiento temporal 2391 indican el local 3. El apartado de notificación indica el local 2."
+    },
+    "2213": {
+      "date": "2026-09-04",
+      "address": "Brown Norte 671",
+      "unit": "",
+      "page": 1,
+      "trade": "Expendio y elaboración de productos de panadería",
+      "reason": "Funcionamiento sin patente"
+    },
+    "2188": {
+      "date": "2026-09-03",
+      "address": "Girardi 1687",
+      "unit": "Locales 7 y 8",
+      "page": 1,
+      "trade": "Cafetería y expendio de alimentos",
+      "reason": "Funcionamiento sin patente"
+    },
+    "2187": {
+      "date": "2026-09-03",
+      "address": "Miguel Claro 2220",
+      "unit": "",
+      "page": 1,
+      "trade": "Cafetería",
+      "reason": "Funcionamiento sin patente",
+      "streetKey": "JOSE MIGUEL CLARO",
+      "notice": "La parte resolutiva y el alzamiento temporal 2392 indican el 2220. La notificación de la orden indica el 220."
+    },
+    "2169": {
+      "date": "2026-09-02",
+      "address": "Av. Irarrázaval 2461",
+      "unit": "Local 4",
+      "page": 1,
+      "trade": "Artículos para celulares",
+      "reason": "Funcionamiento sin patente"
+    },
+    "2166": {
+      "date": "2026-09-02",
+      "address": "Av. Irarrázaval 2461",
+      "unit": "Local 3",
+      "page": 1,
+      "trade": "Venta de confites",
+      "reason": "Funcionamiento sin patente"
+    },
+    "2162": {
+      "date": "2026-09-02",
+      "address": "Girardi 1687",
+      "unit": "Local 1",
+      "page": 1,
+      "trade": "Elaboración de productos de panadería y pastelería",
+      "reason": "Funcionamiento sin patente"
+    },
+    "2161": {
+      "date": "2026-09-02",
+      "address": "Manuel Barrios 4232",
+      "unit": "",
+      "page": 1,
+      "trade": "Elaboración de paellas con consumo al paso",
+      "reason": "Funcionamiento sin patente"
+    },
+    "2160": {
+      "date": "2026-09-02",
+      "address": "Av. Irarrázaval 2461",
+      "unit": "Locales 1 y 2",
+      "page": 1,
+      "trade": "Venta de cosméticos",
+      "reason": "Funcionamiento sin patente"
+    },
+    "2185": {
+      "date": "2026-09-03",
+      "address": "Ortúzar 306",
+      "unit": "",
+      "page": 1,
+      "trade": "Cafetería y pastelería",
+      "reason": "Funcionamiento sin patente"
+    },
+    "2078": {
+      "date": "2026-08-24",
+      "address": "Av. Irarrázaval 200",
+      "unit": "Local 109",
+      "page": 1,
+      "trade": "Farmacia",
+      "reason": "Funcionamiento sin patente"
+    },
+    "2077": {
+      "date": "2026-08-24",
+      "address": "Av. Guillermo Mann 901",
+      "unit": "Local 3",
+      "page": 1,
+      "trade": "Servicios automotrices",
+      "reason": "Funcionamiento sin patente"
+    },
+    "2076": {
+      "date": "2026-08-24",
+      "address": "Av. Irarrázaval 2899",
+      "unit": "Local 4",
+      "page": 1,
+      "trade": "Elaboración de alimentos",
+      "reason": "Funcionamiento sin patente"
+    },
+    "2061": {
+      "date": "2026-08-21",
+      "address": "Av. Irarrázaval 2821",
+      "unit": "Oficina 1026 B",
+      "page": 1,
+      "trade": "Oficina administrativa",
+      "reason": "Funcionamiento sin patente"
+    },
+    "2058": {
+      "date": "2026-08-21",
+      "address": "García Moreno 1624",
+      "unit": "",
+      "page": 1,
+      "trade": "Oficina administrativa",
+      "reason": "Funcionamiento sin patente"
+    },
+    "1944": {
+      "date": "2026-08-07",
+      "address": "Joaquín Cabeza 4500",
+      "unit": "",
+      "page": 1,
+      "trade": "Gimnasio",
+      "reason": "Funcionamiento sin patente",
+      "streetKey": "JOAQUIN CABEZAS"
+    },
+    "1900": {
+      "date": "2026-08-03",
+      "address": "Av. Alcalde Jorge Monckeberg 1884",
+      "unit": "Local A",
+      "page": 1,
+      "trade": "Elaboración de comida al paso",
+      "reason": "Funcionamiento sin patente"
+    },
+    "1613": {
+      "date": "2026-07-01",
+      "address": "Av. San Eugenio 401",
+      "unit": "Local 3",
+      "page": 1,
+      "trade": "Venta de productos para mascotas y clínica veterinaria",
+      "reason": "Funcionamiento sin patente"
+    },
+    "1608": {
+      "date": "2026-06-30",
+      "address": "Av. Diagonal Oriente 5691",
+      "unit": "Local 2",
+      "page": 1,
+      "trade": "Elaboración de alimentos con consumo al paso",
+      "reason": "Funcionamiento sin patente",
+      "point": [
+        -33.458959,
+        -70.572422
+      ],
+      "reference": "Referencia aproximada en el cruce de Diagonal Oriente y Américo Vespucio"
+    },
+    "1541": {
+      "date": "2026-06-19",
+      "address": "Ortúzar 101",
+      "unit": "",
+      "page": 1,
+      "trade": "Cuidado infantil después de clases",
+      "reason": "Funcionamiento sin patente"
+    },
+    "1539": {
+      "date": "2026-06-19",
+      "address": "Av. Rodrigo de Araya 2870",
+      "unit": "",
+      "page": 1,
+      "trade": "Hospedaje con arriendo de habitaciones individuales",
+      "reason": "Funcionamiento sin patente"
+    },
+    "1503": {
+      "date": "2026-06-16",
+      "address": "Av. Rodrigo de Araya 2704",
+      "unit": "",
+      "page": 1,
+      "trade": "Venta de metales",
+      "reason": "Funcionamiento sin patente"
+    },
+    "1497": {
+      "date": "2026-06-15",
+      "address": "Calle 5 1/2 1970",
+      "unit": "",
+      "page": 1,
+      "trade": "Máquinas de juegos de azar con premios en dinero",
+      "reason": "Funcionamiento sin patente",
+      "streetKey": "CINCO Y MEDIO"
+    },
+    "1438": {
+      "date": "2026-06-08",
+      "address": "Enrique Richard 3390",
+      "unit": "",
+      "page": 1,
+      "trade": "Gimnasio",
+      "reason": "Funcionamiento sin patente"
+    },
+    "1213": {
+      "date": "2026-05-13",
+      "address": "Av. Simón Bolívar 4650",
+      "unit": "",
+      "page": 1,
+      "trade": "Venta de muebles de mimbre",
+      "reason": "Falta de pago de patente",
+      "notice": "El decreto 1528 dejó la orden sin efecto e indica que la clausura no llegó a ejecutarse."
+    },
+    "1212": {
+      "date": "2026-05-13",
+      "address": "Azapa 3843",
+      "unit": "Local 8",
+      "page": 1,
+      "trade": "Frutas, verduras y abarrotes",
+      "reason": "Funcionamiento sin patente",
+      "point": [
+        -33.466969,
+        -70.591466
+      ],
+      "reference": "Referencia aproximada del sector comercial de Azapa en Villa Los Presidentes"
+    },
+    "1211": {
+      "date": "2026-05-13",
+      "address": "Condell 1574",
+      "unit": "Local 49",
+      "page": 1,
+      "trade": "Minimarket con venta de cigarrillos",
+      "reason": "Funcionamiento sin patente"
+    },
+    "1210": {
+      "date": "2026-05-13",
+      "address": "Enrique Richard 3390",
+      "unit": "",
+      "page": 1,
+      "trade": "Gimnasio",
+      "reason": "Funcionamiento sin patente"
+    },
+    "1183": {
+      "date": "2026-05-12",
+      "address": "Av. Pedro de Valdivia 3347",
+      "unit": "",
+      "page": 2,
+      "trade": "Agencia de apuestas hípicas",
+      "reason": "Venta de alcohol sin patente de alcoholes"
+    },
+    "1179": {
+      "date": "2026-05-11",
+      "address": "Azapa 3843",
+      "unit": "Local 16",
+      "page": 1,
+      "trade": "Comida rápida",
+      "reason": "Funcionamiento sin patente",
+      "point": [
+        -33.466969,
+        -70.591466
+      ],
+      "reference": "Referencia aproximada del sector comercial de Azapa en Villa Los Presidentes"
+    },
+    "1083": {
+      "date": "2026-04-29",
+      "address": "Av. Simón Bolívar 4654",
+      "unit": "",
+      "page": 1,
+      "trade": "Comercialización de artículos de cotillón, papelería y alimentos",
+      "reason": "Funcionamiento sin patente"
+    },
+    "1065": {
+      "date": "2026-04-27",
+      "address": "Av. José Pedro Alessandri 1039",
+      "unit": "Local 3",
+      "page": 1,
+      "trade": "Venta de combustible",
+      "reason": "Funcionamiento sin patente"
+    },
+    "1064": {
+      "date": "2026-04-27",
+      "address": "Av. José Pedro Alessandri 1039",
+      "unit": "Local 2",
+      "page": 1,
+      "trade": "Estación de servicio",
+      "reason": "Funcionamiento sin patente"
+    },
+    "1057": {
+      "date": "2026-04-27",
+      "address": "Tegualda 1820",
+      "unit": "",
+      "page": 1,
+      "trade": "Taller de muebles",
+      "reason": "Funcionamiento sin patente"
+    },
+    "1051": {
+      "date": "2026-04-25",
+      "address": "Av. José Pedro Alessandri 1029",
+      "unit": "Local 1",
+      "page": 1,
+      "trade": "Elaboración de alimentos con consumo al paso",
+      "reason": "Funcionamiento sin patente",
+      "notice": "La orden señala el 1029, local 1. El alzamiento 1232 cita este folio y fecha para el 1039, local 1. Verificar la numeración con la municipalidad.",
+      "reviewLift": true
+    },
+    "822": {
+      "date": "2026-03-27",
+      "address": "Av. Irarrázaval 710",
+      "unit": "Local 4",
+      "page": 1,
+      "trade": "Venta de alimentos y accesorios para mascotas",
+      "reason": "Funcionamiento sin patente",
+      "notice": "El alzamiento 1540 cita la orden 822, pero indica el 700 y otra fecha. La orden original indica el 710, local 4. Confirmar el estado con la municipalidad.",
+      "reviewLift": true
+    },
+    "821": {
+      "date": "2026-03-27",
+      "address": "Av. Irarrázaval 200",
+      "unit": "Local 105",
+      "page": 1,
+      "trade": "Venta de alimentos y accesorios para mascotas",
+      "reason": "Funcionamiento sin patente"
+    },
+    "820": {
+      "date": "2026-03-27",
+      "address": "Dr. Pedro Lautaro Ferrer 2077",
+      "unit": "",
+      "page": 1,
+      "trade": "Minimarket",
+      "reason": "Funcionamiento sin patente"
+    },
+    "25": {
+      "date": "2026-01-07",
+      "address": "Av. Pedro de Valdivia 3347",
+      "unit": "",
+      "page": 1,
+      "trade": "Elaboración de alimentos con consumo",
+      "reason": "Funcionamiento sin patente"
+    },
+    "411": {
+      "date": "2026-02-10",
+      "address": "Villaseca 237",
+      "unit": "",
+      "page": 1,
+      "trade": "Residencia asistida",
+      "reason": "Funcionamiento sin patente"
+    }
   }
 }

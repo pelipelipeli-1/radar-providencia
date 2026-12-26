@@ -1,6 +1,6 @@
 'use strict';
-// Una foto de las fichas del último año. Los filtros solo marcan las filas seleccionadas.
-function exportSheets(rows,visible,day){
+// Una foto de las fichas del período seleccionado. Los filtros solo marcan las filas seleccionadas.
+function exportSheets(rows,visible,day,archive=false){
   const selected=new Set(visible.flatMap(g=>g.rows));
   const mark=selected.size!==rows.length;
   const selection=mark?[['En selección',18]]:[];
@@ -17,7 +17,7 @@ function exportSheets(rows,visible,day){
   const sourceDate=c=>c.src.db.checked;
   const annual=groupCases(rows).filter(g=>g.xy);
   const located=rows.filter(c=>c.point), missing=rows.filter(c=>!c.point);
-  const period=fmt(yearStart(day))+' al '+fmt(day);
+  const period=archive?'Ñuñoa desde enero de 2026 y demás comunas del último año':fmt(yearStart(day))+' al '+fmt(day);
   const note=mark?'La selección refleja los filtros de la web.':'La prioridad no confirma que el local siga cerrado.';
   const locations={
     name:'Ubicaciones', title:'Direcciones con decretos de clausura',
@@ -25,13 +25,13 @@ function exportSheets(rows,visible,day){
     credit:{label:'© OpenStreetMap y colaboradores (ODbL) · Visores municipales de Providencia y Las Condes',href:'https://www.openstreetmap.org/copyright'},
     columns:[['Dirección',39],['Comuna',19],['Prioridad del mapa',24],['Última clausura',22,'date'],
       ['Decretos',15,'int'],['Google Maps',19],...selection,['Unidades',31],['Giros',48],['Motivos',46],
-      ['Números de decreto',38],['Actos vinculados',42],...geoColumns,['Consulta',18,'date'],['Fuente',19]],
+      ['Números de decreto',38],['Actos vinculados',42],['Observaciones',52],...geoColumns,['Consulta',18,'date'],['Fuente',19]],
     rows:annual.map(g=>{
       const c=g.latest;
       return [g.addr,c.src.city,priorityFor(g.priority),c.date,g.rows.length,maps(c),...matches(g.rows),
         series(g.rows,r=>r.unit),series(g.rows,r=>r.trade),series(g.rows,r=>r.reason),
         series(g.rows,r=>r.number),series(g.rows.flatMap(r=>r.history),h=>h.kind+' N.º '+h.number),
-        ...geo(c),sourceDate(c),register(c,c.src)];
+        series(g.rows,r=>r.notice),...geo(c),sourceDate(c),register(c,c.src)];
     })
   };
   const dates=[['Publicación',19,'date'],['Detección',18,'date'],['Consulta',18,'date']];
@@ -45,12 +45,12 @@ function exportSheets(rows,visible,day){
         [['Comuna',22],['Decreto N.º',18]]),
         ['Fecha del decreto',22,'date'],['Prioridad',24],['Documento',18],...selection,
         ['Antigüedad (días)',22,'int'],...(placed?[]:[['Dirección informada',34],['Unidad',26]]),
-        ['Giro',48],['Motivo',46],['Actos vinculados',44],...dates,['Registro oficial',20],
+        ['Giro',48],['Motivo',46],['Actos vinculados',44],['Observaciones',52],...dates,['Registro oficial',20],
         ...(placed?[['Google Maps',19],...geoColumns]:[]),['Origen de la dirección',38],['Dirección en el PDF',46],['Revisión del PDF',23]],
       rows:items.map(c=>[
         ...(placed?[c.address,c.src.city,c.unit,c.number]:[c.src.city,c.number]),
         c.date,priorityFor(c),documentLink(c,c.src),...matches([c]),elapsed(c.date),
-        ...(placed?[]:[c.address,c.unit]),c.trade,c.reason,history(c),
+        ...(placed?[]:[c.address,c.unit]),c.trade,c.reason,history(c),c.notice,
         c.published,c.detected||sourceDate(c),sourceDate(c),register(c,c.src),
         ...(placed?[maps(c),...geo(c)]:[]),
         addressSource(c)||(c.addressFrom?'Acto vinculado N.º '+c.addressFrom:c.address?'Registro municipal':''),
@@ -72,13 +72,13 @@ function exportSheets(rows,visible,day){
 }
 
 let exportTimer;
-function downloadExcel(rows,visible,day){
+function downloadExcel(rows,visible,day,archive=false){
   const button=$('excel'),status=$('exportStatus');
   clearTimeout(exportTimer);
   button.disabled=true;
   status.textContent='Preparando Excel…';
   try{
-    const sheets=exportSheets(rows,visible,day);
+    const sheets=exportSheets(rows,visible,day,archive);
     const blob=makeXlsx(sheets),a=document.createElement('a');
     const url=URL.createObjectURL(blob);
     a.href=url;
